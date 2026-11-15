@@ -39,6 +39,6 @@ Desktop.ini
 *.log
 tmp/
 temp/
-
+*.patch
 # Note: docs/results/ is intentionally tracked. It contains the
 # reproducible Phase 0B ablation evidence, not disposable build output.

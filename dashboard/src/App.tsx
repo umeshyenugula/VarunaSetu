@@ -10,7 +10,7 @@ import Readings from './pages/Readings';
 import { buildHash, useRoute } from './router';
 import { backend } from './simulator/api';
 import Simulator from './simulator/Simulator';
-import { Banner, Button, LinkButton, PageHeader } from './ui';
+import { Banner, Button, LinkButton, PageHeader, Skeleton } from './ui';
 
 type RouteId = 'story' | 'overview' | 'map' | 'readings' | 'escrows' | 'ledger';
 interface Route { id: RouteId; label: string; group: string; title: string; description: string }
@@ -68,7 +68,7 @@ export default function App() {
         <ApiStatus />
       </aside>
 
-      <main className="main">
+      <main className="main" key={route}>
         <PageHeader
           title={current.title}
           description={current.description}
@@ -98,7 +98,12 @@ function Monitoring({ data, children }: { data: LiveData; children: ReactNode })
   return (
     <>
       {data.error && <Banner tone="error">Live data unavailable: {data.error}. Start the backend on port 8080 and press Refresh.</Banner>}
-      {data.loading && !data.error && <Banner tone="info">Loading live data…</Banner>}
+      {data.loading && !data.error && (
+        <div style={{ animation: 'fadeIn 250ms ease both' }}>
+          <Skeleton variant="card" />
+          <Skeleton variant="row" count={3} />
+        </div>
+      )}
       {children}
     </>
   );
@@ -116,7 +121,7 @@ function ApiStatus() {
   return (
     <div className="api-status" title="Where API requests are sent">
       <div className="nav-title">Backend API</div>
-      <div className={`status ${state}`}><i />{state === 'up' ? 'Connected' : state === 'down' ? 'Unreachable' : 'Checking'}</div>
+      <div className={`status ${state}`}><i />{state === 'up' ? 'Connected' : state === 'down' ? 'Unreachable' : 'Checking…'}</div>
       <code>{target}</code>
     </div>
   );

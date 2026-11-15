@@ -39,7 +39,7 @@ export default function MapView({ data }: { data: LiveData }) {
       {selected && !chosen && cells.length > 0 && <Banner tone="info">No H3 cell “{selected}” in the data.</Banner>}
 
       <Card title="H3 cell status" note="Cell colour is the worst verdict recorded in that cell. Click a cell to select it." flush>
-        <div className="map" aria-label="H3 geospatial map">
+        <div className="map" aria-label="H3 geospatial map" style={{ minHeight: 260 }}>
           <MapContainer center={center} zoom={12} style={{ height: '100%', width: '100%' }} scrollWheelZoom={false}>
             <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
             {cells.map((cell) => {

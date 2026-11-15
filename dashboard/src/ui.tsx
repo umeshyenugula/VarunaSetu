@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 /** Every screen starts with the same header: title, one-line purpose, optional actions. */
 export function PageHeader({ title, description, actions }: { title: string; description: string; actions?: ReactNode }) {
@@ -24,8 +24,47 @@ export function Card({ title, note, actions, children, flush }: { title?: string
   );
 }
 
+/** Animated metric value — counts up on first render for numeric values. */
 export function Metric({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
-  return <div className="metric"><div className="label">{label}</div><div className="value">{value}</div>{hint && <div className="hint">{hint}</div>}</div>;
+  const display = useAnimatedNumber(value);
+  return (
+    <div className="metric">
+      <div className="label">{label}</div>
+      <div className="value">{display}</div>
+      {hint && <div className="hint">{hint}</div>}
+    </div>
+  );
+}
+
+/** Animate a number from 0 to its target over ~500ms. Pass-through for strings. */
+function useAnimatedNumber(target: number | string): string {
+  const [display, setDisplay] = useState<string>(typeof target === 'number' ? '0' : String(target));
+  const prevRef = useRef<number | string | null>(null);
+
+  useEffect(() => {
+    if (typeof target !== 'number' || target === 0) {
+      setDisplay(String(target));
+      prevRef.current = target;
+      return;
+    }
+    // Only animate on first load or when value changes
+    if (prevRef.current === target) return;
+    prevRef.current = target;
+
+    const duration = 500;
+    const start = performance.now();
+    let raf: number;
+    const tick = (now: number) => {
+      const t = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - t, 3); // ease-out cubic
+      setDisplay(String(Math.round(eased * target)));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+
+  return display;
 }
 
 const LABELS: Record<string, string> = { ACCEPT: 'Accepted', PROVISIONAL_ESCROW: 'Escrow', QUARANTINE: 'Quarantined', PENDING: 'Pending', CORROBORATED: 'Corroborated', EXPIRED_QUARANTINED: 'Expired' };
@@ -60,4 +99,10 @@ export function LinkButton({ href, variant = 'default', children }: { href: stri
 /** Label/value pairs for a detail card. */
 export function Facts({ items }: { items: { k: string; v: ReactNode }[] }) {
   return <dl className="facts">{items.map(({ k, v }) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
+}
+
+/** Skeleton loading placeholder. */
+export function Skeleton({ variant = 'row', count = 1 }: { variant?: 'row' | 'card' | 'metric'; count?: number }) {
+  const cls = variant === 'card' ? 'skeleton skeleton-card' : variant === 'metric' ? 'skeleton skeleton-metric' : 'skeleton skeleton-row';
+  return <>{Array.from({ length: count }, (_, i) => <div key={i} className={cls} />)}</>;
 }
