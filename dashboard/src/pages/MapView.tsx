@@ -7,7 +7,7 @@ import { buildHash, navigate, useRoute } from '../router';
 import type { DecisionState } from '../types';
 import { Badge, Banner, Card, Empty, Facts, TableWrap } from '../ui';
 
-const COLORS: Record<DecisionState, string> = { ACCEPT: '#0a7a3d', PROVISIONAL_ESCROW: '#a35c00', QUARANTINE: '#c0172b' };
+const COLORS: Record<DecisionState, string> = { ACCEPT: '#16a34a', PROVISIONAL_ESCROW: '#ca8a04', QUARANTINE: '#dc2626' };
 
 /** URL contract: #/map/:cell highlights an H3 cell and lists its readings. Clicking a cell writes it to the URL. */
 export default function MapView({ data }: { data: LiveData }) {

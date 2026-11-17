@@ -12,13 +12,13 @@ const RING = Array.from({ length: 6 }, (_, k) => ({ x: CX + STEP * Math.cos(rad(
 
 // The figure carries its own paint, so it reads the same wherever it is rendered.
 const INK = '#0e0e0e';
-const MUTED = '#6a655c';
+const MUTED = '#71717a';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const PAINT = {
-  wet: { fill: '#eef3ff', stroke: '#0b5cff', dash: undefined, text: INK },
+  wet: { fill: '#f5f5f5', stroke: '#0e0e0e', dash: undefined, text: INK },
   dry: { fill: '#ffffff', stroke: MUTED, dash: '4 3', text: MUTED },
-  hold: { fill: '#fff8ec', stroke: '#a35c00', dash: undefined, text: INK },
-  ok: { fill: '#f1faf4', stroke: '#0a7a3d', dash: undefined, text: INK },
+  hold: { fill: '#fefce8', stroke: '#ca8a04', dash: undefined, text: INK },
+  ok: { fill: '#f0fdf4', stroke: '#16a34a', dash: undefined, text: INK },
 };
 
 const PRESETS = {
