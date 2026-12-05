@@ -853,6 +853,21 @@ Mitigations that add new inputs (a server-side radar feed, rain gauges) would al
 
 ---
 
+## Building-to-City Platform Extension (`/api/v1` & `platform/`)
+
+VarunaSetu extends the foundational rainwater verification engine above into a **Building-to-City Water Intelligence and Verification Platform**:
+
+- **Organisations & RBAC (`platform/auth`)**: Multi-organisation isolation and 6 roles (`platform_admin`, `org_admin`, `building_manager`, `device_operator`, `auditor`, `read_only_authority`).
+- **Building Registry & Water Sources (`platform/buildings`, `platform/sources`)**: Municipal, borewell (cumulative extraction), water tanker (claimed vs. receiving-meter discrepancy), and rainwater harvesting assets.
+- **Tank Management (`platform/tanks`)**: Multi-tank storage with rectangular, vertical/horizontal cylindrical, and custom calibration tables.
+- **Building Water Accounting (`platform/accounting`)**: Deterministic fixed-point reconciliation (`S_opening + I = S_closing + O + D`), transfer exclusion, and explicit statuses (`COMPLETE`, `PARTIAL`, `REVIEW_REQUIRED`, `INSUFFICIENT_EVIDENCE`).
+- **Extended Verification & Sensor Health (`platform/verification`, `platform/sensors`)**: Source-specific verification, evidence provenance, and 6-state device health classification.
+- **Urban Digital Twin & Ground Truth Evaluator (`platform/twin`)**: 10 real-world scenarios, simulation clock controls, and hidden-ground-truth confusion-matrix evaluation.
+- **City Water Intelligence (`platform/cityintel`)**: Privacy-safe H3 aggregation with explicit coverage limitations.
+- **Platform Docs**: See [docs/API_REFERENCE.md](docs/API_REFERENCE.md), [docs/BUILDING_WATER_ACCOUNT.md](docs/BUILDING_WATER_ACCOUNT.md), [docs/URBAN_DIGITAL_TWIN.md](docs/URBAN_DIGITAL_TWIN.md), and [docs/IMPLEMENTATION_REPORT.md](docs/IMPLEMENTATION_REPORT.md).
+
+---
+
 <div align="center">
 
 <picture>

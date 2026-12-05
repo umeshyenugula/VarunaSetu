@@ -1,0 +1,14 @@
+DROP TABLE IF EXISTS transfer_confirmations;
+DROP TABLE IF EXISTS water_demand_requests;
+DROP TABLE IF EXISTS surplus_offers;
+DROP TABLE IF EXISTS bank_participants;
+DROP TABLE IF EXISTS water_credit_transactions;
+DROP TABLE IF EXISTS water_credit_accounts;
+DROP TABLE IF EXISTS allocation_approvals;
+DROP TABLE IF EXISTS allocation_plan_items;
+DROP TABLE IF EXISTS allocation_plans;
+DROP TABLE IF EXISTS allocation_edges;
+DROP TABLE IF EXISTS allocation_nodes;
+DROP TABLE IF EXISTS water_independence_components;
+DROP TABLE IF EXISTS water_independence_scores;
+DROP TABLE IF EXISTS water_independence_model_versions;

@@ -17,6 +17,7 @@ import (
 	"hydroledger-prototype/hydroledger/verifier"
 	"hydroledger-prototype/hydroledger/verifier/identity"
 	"hydroledger-prototype/hydroledger/verifier/spatial"
+	"hydroledger-prototype/platform/api"
 )
 
 type ctxKey string
@@ -41,10 +42,13 @@ type Config struct {
 	// neighbour corroboration off).
 	NeighborK int
 	Simulator SimulatorConfig
+	// RequirePlatformAuth enforces API-key authentication on /api/v1/* endpoints.
+	RequirePlatformAuth bool
 }
 
 type Server struct {
 	cfg       Config
+	platform  *api.Handler
 	stop      chan struct{}
 	closeOnce sync.Once
 }
@@ -81,7 +85,8 @@ func New(cfg Config) (*Server, error) {
 			cfg.IdentityConfig = identity.DefaultConfig()
 		}
 	}
-	return &Server{cfg: cfg, stop: make(chan struct{})}, nil
+	pHandler := api.NewHandler(api.NewStore(cfg.Repository.DB), cfg.RequirePlatformAuth, cfg.Now)
+	return &Server{cfg: cfg, platform: pHandler, stop: make(chan struct{})}, nil
 }
 
 func (s *Server) now() time.Time { return s.cfg.Now() }
@@ -100,6 +105,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", s.healthz)
 	mux.HandleFunc("OPTIONS /", s.optionsOK)
 	s.registerSimulatorRoutes(mux)
+	if s.platform != nil {
+		s.platform.RegisterRoutes(mux)
+	}
 	var h http.Handler = mux
 	if s.cfg.CORSAllowOrigin != "" {
 		h = corsMiddleware(s.cfg.CORSAllowOrigin, h)
@@ -582,8 +590,8 @@ func isContextErr(w http.ResponseWriter, err error) bool {
 func corsMiddleware(allowOrigin string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", allowOrigin)
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-API-Key, X-Org-ID, X-Role")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return

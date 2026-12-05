@@ -1,0 +1,12 @@
+DROP TABLE IF EXISTS city_aggregates;
+DROP TABLE IF EXISTS simulation_evaluations;
+DROP TABLE IF EXISTS simulation_ground_truth;
+DROP TABLE IF EXISTS simulation_events;
+DROP TABLE IF EXISTS simulation_runs;
+DROP TABLE IF EXISTS simulation_scenarios;
+DROP TABLE IF EXISTS maintenance_records;
+DROP TABLE IF EXISTS device_health;
+DROP TABLE IF EXISTS evidence_records;
+DROP TABLE IF EXISTS reconciliation_results;
+DROP TABLE IF EXISTS water_account_entries;
+DROP TABLE IF EXISTS water_accounts;
