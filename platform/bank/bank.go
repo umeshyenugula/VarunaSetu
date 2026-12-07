@@ -51,9 +51,12 @@ type TransferConfirmation struct {
 	ToBuildingID    string    `json:"to_building_id"`
 	DeliveredLitres float64   `json:"delivered_litres"`
 	EvidenceRef     string    `json:"evidence_ref"`
-	CreditTxID      string    `json:"credit_tx_id,omitempty"`
-	ConfirmedBy     string    `json:"confirmed_by"`
-	ConfirmedAt     time.Time `json:"confirmed_at"`
+	CreditTxID           string    `json:"credit_tx_id,omitempty"`
+	ConfirmedBy          string    `json:"confirmed_by"`
+	ConfirmedAt          time.Time `json:"confirmed_at"`
+	RecipientAcked       bool      `json:"recipient_acked"`
+	RecipientAckedBy     string    `json:"recipient_acked_by,omitempty"`
+	RecipientAckedAt     *time.Time `json:"recipient_acked_at,omitempty"`
 }
 
 // DiscoverEligibleSurplus calculates transferable surplus only after reserving

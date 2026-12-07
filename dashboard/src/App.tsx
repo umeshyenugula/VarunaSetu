@@ -72,11 +72,6 @@ export default function App() {
           ))}
         </nav>
         <div className="sidebar-action">
-          <div className="nav-title">City simulator</div>
-          <p>Virtual Hyderabad on port 8090: scenarios, attacks and scoreboard.</p>
-          <LinkButton href={simulatorUrl()} variant="primary">Open simulator ↗</LinkButton>
-        </div>
-        <div className="sidebar-action">
           <div className="nav-title">Documentation</div>
           <p>Preamble, how it works, constitution and the full reference, on a page of their own.</p>
           <a className="btn" href={docsUrl()}>Open documentation →</a>
@@ -88,9 +83,13 @@ export default function App() {
         <PageHeader
           title={current.title}
           description={current.description}
-          actions={monitoring
-            ? <Button onClick={data.refresh} disabled={data.loading}>{data.loading ? 'Loading…' : 'Refresh'}</Button>
-            : <LinkButton href={simulatorUrl()} variant="primary">Open city simulator ↗</LinkButton>}
+          actions={
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {monitoring && <Button onClick={data.refresh} disabled={data.loading}>{data.loading ? 'Loading…' : 'Refresh'}</Button>}
+              <LinkButton href={`http://localhost:8091/?dashboard=${encodeURIComponent(window.location.origin)}`} variant="primary">Open 3D Simulator ↗</LinkButton>
+              <LinkButton href={simulatorUrl()}>Open Simulator ↗</LinkButton>
+            </div>
+          }
         />
         {route === 'story' ? <Simulator /> : monitoring ? <Monitoring data={data}>{screen(route, data)}</Monitoring> : platformScreen(route)}
       </main>

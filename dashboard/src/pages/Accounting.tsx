@@ -70,6 +70,7 @@ export default function Accounting() {
             {selectedId && (
               <a className="btn" href={platformApi.reportCsvUrl(selectedId)} download>Download CSV</a>
             )}
+            <a className="btn" href="#/sim3d?mode=accounting">Simulate in 3D →</a>
           </div>
         }
       >

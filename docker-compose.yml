@@ -55,6 +55,20 @@ services:
         condition: service_healthy
     profiles: ["demo"]
 
+  sim3d:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: sim3d
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-hydroledger}:${POSTGRES_PASSWORD:-hydroledger}@db:5432/${POSTGRES_DB:-hydroledger}?sslmode=disable}
+    ports:
+      - "${SIM3D_PORT:-8091}:8091"
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["demo"]
+
   dashboard:
     image: node:24-bookworm-slim
     working_dir: /app

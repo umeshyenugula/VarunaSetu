@@ -47,6 +47,7 @@ export default function CityIntelligence() {
               <option value={9}>H3 Res 9</option>
             </select>
             <Button onClick={() => void load(res)}>Refresh</Button>
+            <a className="btn" href="#/sim3d?mode=city">Simulate in 3D →</a>
           </div>
         }
       >

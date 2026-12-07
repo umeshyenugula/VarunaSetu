@@ -244,8 +244,16 @@ export interface CityOverview {
   }>;
 }
 
+function platformUrl(path: string): string {
+  const base = apiBase();
+  if (base === '/api' && typeof window !== 'undefined' && window.location.port === '8091') {
+    return path;
+  }
+  return `${base}${path}`;
+}
+
 async function reqJSON<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${apiBase()}${path}`, {
+  const res = await fetch(platformUrl(path), {
     ...init,
     headers: {
       Accept: 'application/json',
@@ -302,4 +310,5 @@ export const platformApi = {
   listBankSurplus: () => reqJSON<{ items: BankSurplusOffer[] }>('/api/v1/bank/surplus'),
   listBankDemand: () => reqJSON<{ items: BankDemandRequest[] }>('/api/v1/bank/demand'),
   matchBank: (ward_id = '') => reqJSON<AllocPlan>('/api/v1/bank/match', { method: 'POST', body: JSON.stringify({ ward_id }) }),
+  seedDemo100: () => reqJSON<{ seeded_buildings: number; total_buildings: number; surplus_offers: number; demand_requests: number }>('/api/v1/demo/seed', { method: 'POST', body: JSON.stringify({ count: 100 }) }),
 };

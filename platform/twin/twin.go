@@ -273,11 +273,11 @@ func (r *SimulationRun) Step() {
 		tankerActual := 0.0
 		if sc.ID == "tanker_discrepancy" && idx%3 == 0 {
 			tankerActual = 3000.0
-		} else if (sc.ID == "city_water_stress" || sc.ID == "increased_tanker_dependency") && idx%2 == 0 {
+		} else if (sc.ID == "city_water_stress" || sc.ID == "increased_tanker_dependency" || sc.ID == "combined_stress_tanker_credits" || sc.ID == "combined_full_platform_e2e") && idx%2 == 0 {
 			tankerActual = 2000.0
 		}
 		rwhActual := rainMM * b.RoofAreaM2 * b.RunoffCoeff
-		if sc.ID == "rwh_underperformance" && idx%2 == 0 {
+		if (sc.ID == "rwh_underperformance" || sc.ID == "combined_monsoon_disruption") && idx%2 == 0 {
 			rwhActual *= 0.35 // clogged filter / diversion
 		}
 		totalInActual := muniActual + boreActual + tankerActual + rwhActual
@@ -293,16 +293,42 @@ func (r *SimulationRun) Step() {
 		faultLabel := ""
 
 		switch sc.ID {
-		case "tanker_discrepancy":
-			if tankerActual > 0 {
+		case "tanker_discrepancy", "combined_stress_tanker_credits":
+			if tankerActual > 0 && idx%3 == 0 {
 				reportedTanker = tankerActual + 1800.0 // inflated invoice/claim
 				expectedAnomaly = true
 				expectedDecision = string(verifier.StateQuarantine)
 				faultLabel = "tanker_delivery_discrepancy"
 			}
-		case "sensor_failure":
+		case "sensor_failure", "combined_monsoon_disruption":
 			if idx%4 == 0 {
 				reportedMuni *= 1.45 // drift
+				expectedAnomaly = true
+				expectedDecision = string(verifier.StateProvisionalEscrow)
+				b.SensorHealth = "DEGRADED"
+				faultLabel = "sensor_drift"
+			}
+		case "combined_flood_overflow_security":
+			if idx%4 == 0 {
+				reportedMuni *= 1.5
+				expectedAnomaly = true
+				expectedDecision = string(verifier.StateProvisionalEscrow)
+				b.SensorHealth = "DEGRADED"
+				faultLabel = "sensor_drift"
+			} else if idx == 1 {
+				reportedRainL = 6500.0
+				expectedAnomaly = true
+				expectedDecision = string(verifier.StateQuarantine)
+				faultLabel = "coordinated_manipulation"
+			}
+		case "combined_full_platform_e2e":
+			if idx == 0 && tankerActual > 0 {
+				reportedTanker = tankerActual + 1500.0
+				expectedAnomaly = true
+				expectedDecision = string(verifier.StateQuarantine)
+				faultLabel = "tanker_delivery_discrepancy"
+			} else if idx == 3 {
+				reportedMuni *= 1.45
 				expectedAnomaly = true
 				expectedDecision = string(verifier.StateProvisionalEscrow)
 				b.SensorHealth = "DEGRADED"
@@ -401,7 +427,13 @@ func (r *SimulationRun) Step() {
 		}, r.ClockNow)
 		b.LastAccount = &acc
 
-		// 5. Compute WIS & issue verified RWH credits
+		// 5. Compute WIS & issue verified RWH credits using actual verification outcome
+		verifiedFrac := 1.0
+		if decision == string(verifier.StateQuarantine) {
+			verifiedFrac = 0.25
+		} else if decision == string(verifier.StateProvisionalEscrow) {
+			verifiedFrac = 0.6
+		}
 		wRes := wis.Calculate(wis.Input{
 			BuildingID:           b.ID,
 			MunicipalLitres:      acc.MunicipalInflowLitres,
@@ -412,7 +444,7 @@ func (r *SimulationRun) Step() {
 			TotalTankCapacityL:   b.TankCapacityL,
 			DailyDemandLitres:    consActual * 24,
 			DataCompleteness:     acc.DataCompleteness,
-			VerifiedFraction:     1.0,
+			VerifiedFraction:     verifiedFrac,
 			GroundwaterDeclining: sc.ID == "borewell_extraction_pressure",
 			IsSimulated:          true,
 		}, wis.DefaultWeights(), r.ClockNow)

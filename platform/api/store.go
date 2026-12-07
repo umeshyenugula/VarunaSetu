@@ -10,18 +10,23 @@ import (
 	"sync"
 	"time"
 
+	"hydroledger-prototype/ledger"
 	"hydroledger-prototype/platform/accounting"
 	"hydroledger-prototype/platform/allocation"
 	"hydroledger-prototype/platform/auth"
 	"hydroledger-prototype/platform/bank"
 	"hydroledger-prototype/platform/buildings"
 	"hydroledger-prototype/platform/credits"
+	"hydroledger-prototype/platform/quality"
+	"hydroledger-prototype/platform/rainfall"
+	"hydroledger-prototype/platform/reputation"
 	"hydroledger-prototype/platform/sensors"
 	"hydroledger-prototype/platform/sources"
 	"hydroledger-prototype/platform/tanks"
 	"hydroledger-prototype/platform/twin"
 	"hydroledger-prototype/platform/verification"
 	"hydroledger-prototype/platform/wis"
+	"hydroledger-prototype/platform/witness"
 )
 
 type Store struct {
@@ -53,10 +58,16 @@ type Store struct {
 	allocEdges   []allocation.Edge
 	allocPlans   map[string]allocation.Plan
 	creditLedger *credits.Ledger
-	bankParts    map[string]bank.Participant
-	surplusOffers []bank.SurplusOffer
-	demandReqs   []bank.DemandRequest
-	transfers    []bank.TransferConfirmation
+	bankParts       map[string]bank.Participant
+	surplusOffers   []bank.SurplusOffer
+	demandReqs      []bank.DemandRequest
+	transfers       []bank.TransferConfirmation
+	rainSvc         *rainfall.Service
+	repReg          *reputation.Registry
+	qualityReadings []quality.QualityReading
+	auditLedger     *ledger.Ledger
+	kmsSigner       witness.KMSSigner
+	witness         witness.Witness
 }
 
 type ConsumptionRecord struct {
@@ -75,6 +86,7 @@ type ConsumptionRecord struct {
 }
 
 func NewStore(db *sql.DB) *Store {
+	signer, _ := witness.NewLocalDevSigner("local-dev-ed25519")
 	return &Store{
 		DB:           db,
 		orgs:         make(map[string]auth.Organisation),
@@ -95,6 +107,11 @@ func NewStore(db *sql.DB) *Store {
 		allocPlans:   make(map[string]allocation.Plan),
 		creditLedger: credits.NewLedger(),
 		bankParts:    make(map[string]bank.Participant),
+		rainSvc:      rainfall.NewService(30 * time.Minute),
+		repReg:       reputation.NewRegistry(),
+		auditLedger:  ledger.New(),
+		kmsSigner:    signer,
+		witness:      witness.NewLocalDevWitness(),
 	}
 }
 

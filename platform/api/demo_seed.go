@@ -1,0 +1,278 @@
+package api
+
+import (
+	"crypto/ed25519"
+	"encoding/base64"
+	"fmt"
+	"math"
+	"net/http"
+	"time"
+
+	h3 "github.com/uber/h3-go/v4"
+
+	"hydroledger-prototype/hydroledger/verifier/spatial"
+	"hydroledger-prototype/platform/accounting"
+	"hydroledger-prototype/platform/auth"
+	"hydroledger-prototype/platform/bank"
+	"hydroledger-prototype/platform/buildings"
+	"hydroledger-prototype/platform/credits"
+	"hydroledger-prototype/platform/sensors"
+	"hydroledger-prototype/platform/sources"
+	"hydroledger-prototype/platform/tanks"
+)
+
+// seedDemo100 creates up to 100 valid demonstrative buildings across Hyderabad
+// H3 cells with sources, calibrated tanks, devices, water accounts, WIS scores,
+// and Rainwater Bank participants/surplus/demand, persisting to PostgreSQL when DB != nil.
+func (h *Handler) seedDemo100(w http.ResponseWriter, r *http.Request) {
+	p, err := h.principal(r)
+	if err != nil {
+		writeErr(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+	if !p.CanWriteBuilding() {
+		writeErr(w, http.StatusForbidden, "forbidden")
+		return
+	}
+
+	var req struct {
+		Count int `json:"count"`
+	}
+	_ = decodeJSON(r, &req)
+	target := req.Count
+	if target <= 0 || target > 100 {
+		target = 100
+	}
+
+	now := h.now()
+	h.Store.mu.Lock()
+	defer h.Store.mu.Unlock()
+
+	orgID := "00000000-0000-4000-8000-000000000100"
+	if _, exists := h.Store.orgs[orgID]; !exists {
+		org := auth.Organisation{
+			ID: orgID, Name: "Hyderabad Smart Water Pilot", Slug: "hyd-water-pilot",
+			CreatedAt: now, UpdatedAt: now,
+		}
+		h.Store.orgs[orgID] = org
+		if h.Store.DB != nil {
+			_, _ = h.Store.DB.ExecContext(r.Context(),
+				`INSERT INTO organisations (id, name, slug, created_at, updated_at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (slug) DO NOTHING`,
+				org.ID, org.Name, org.Slug, org.CreatedAt, org.UpdatedAt)
+		}
+	}
+
+	centerCell, _ := spatial.CellAt(17.4435, 78.3772, 9)
+	cells := []string{centerCell}
+	if disk, err := h3.CellFromString(centerCell).GridDisk(3); err == nil {
+		for _, c := range disk {
+			if s := c.String(); s != centerCell {
+				cells = append(cells, s)
+			}
+		}
+	}
+
+	cats := []buildings.Category{
+		buildings.CategoryResidentialApartment,
+		buildings.CategoryCommercial,
+		buildings.CategoryEducational,
+		buildings.CategoryIndustrial,
+		buildings.CategoryGovernment,
+		buildings.CategoryIndividualResidential,
+	}
+
+	createdBuildings := 0
+	surplusCount := 0
+	demandCount := 0
+
+	for i := 1; i <= target; i++ {
+		extID := fmt.Sprintf("HYD-BLDG-%03d", i)
+		already := false
+		for _, existing := range h.Store.buildings {
+			if existing.ExternalID == extID {
+				already = true
+				break
+			}
+		}
+		if already {
+			continue
+		}
+
+		cell := cells[(i-1)%len(cells)]
+		lat := 17.410 + float64(i%10)*0.006
+		lng := 78.345 + float64(i/10)*0.006
+		roofM2 := 180.0 + float64((i%8)*75)
+		capL := 15000.0 + float64((i%5)*10000)
+		bID := newUUID()
+
+		b := buildings.Building{
+			ID:              bID,
+			ExternalID:      extID,
+			OrganisationID:  orgID,
+			Name:            fmt.Sprintf("Hyderabad Block %03d (%s)", i, cats[i%len(cats)]),
+			Category:        cats[i%len(cats)],
+			Address:         fmt.Sprintf("Plot %d, HITEC-Madhapur Ward %d, Hyderabad", i, (i%6)+1),
+			Latitude:        &lat,
+			Longitude:       &lng,
+			H3Index:         cell,
+			RoofAreaM2:      roofM2,
+			RoofSurfaceType: "concrete",
+			RunoffCoeff:     0.85,
+			CapacityLitres:  capL,
+			CreatedAt:       now,
+			UpdatedAt:       now,
+		}
+		h.Store.buildings[bID] = b
+		createdBuildings++
+
+		if h.Store.DB != nil {
+			_, _ = h.Store.DB.ExecContext(r.Context(),
+				`INSERT INTO building (id, external_id, organisation_id, name, category, address, h3_index, roof_area_m2, roof_surface_type, runoff_coeff, capacity_litres, created_at, updated_at)
+				 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (external_id) DO NOTHING`,
+				b.ID, b.ExternalID, orgID, b.Name, string(b.Category), b.Address, b.H3Index, b.RoofAreaM2, b.RoofSurfaceType, b.RunoffCoeff, b.CapacityLitres, now, now)
+		}
+
+		// Register 4 sources
+		srcTypes := []sources.SourceType{sources.SourceMunicipal, sources.SourceBorewell, sources.SourceTanker, sources.SourceRainwater}
+		var rwhSrcID string
+		for _, st := range srcTypes {
+			sID := newUUID()
+			ws := sources.WaterSource{
+				ID: sID, BuildingID: bID, OrganisationID: orgID, SourceType: st,
+				Name: fmt.Sprintf("%s-%s", extID, st), MeasurementBoundary: "building_inlet",
+				Active: true, CreatedAt: now, UpdatedAt: now,
+			}
+			h.Store.sources[sID] = ws
+			if st == sources.SourceRainwater {
+				rwhSrcID = sID
+			}
+		}
+
+		// Register UG Sump + OH Tank
+		lenM, widM, hM := 4.0, 2.5, capL/10000.0
+		tkID := newUUID()
+		tk := tanks.Tank{
+			ID: tkID, BuildingID: bID, OrganisationID: orgID,
+			Name: "UG Sump", Category: tanks.CategoryUnderground, GeometryType: tanks.GeometryRectangular,
+			CapacityLitres: capL, LengthM: &lenM, WidthM: &widM, HeightM: &hM, Active: true, CreatedAt: now, UpdatedAt: now,
+		}
+		h.Store.tanks[tkID] = tk
+
+		// Enroll device
+		pub, _, _ := ed25519.GenerateKey(nil)
+		devID := fmt.Sprintf("dev-hyd-%03d", i)
+		h.Store.devices[devID] = sensors.DeviceRecord{
+			ID: devID, BuildingID: bID, OrganisationID: orgID,
+			PublicKeyB64: base64.StdEncoding.EncodeToString(pub), CreatedAt: now,
+		}
+		dh := sensors.DeviceHealth{
+			DeviceID: devID, BuildingID: bID, LastSeenAt: &now, UpdatedAt: now,
+		}
+		if i%12 == 0 {
+			drift := 0.25
+			dh.DriftScore = &drift
+		}
+		dh.HealthStatus = sensors.ClassifyHealth(dh, false, now, 2*time.Hour)
+		h.Store.health[devID] = dh
+		if h.Store.DB != nil {
+			_, _ = h.Store.DB.ExecContext(r.Context(),
+				`INSERT INTO device (id, building_id, public_key, created_at) VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO NOTHING`,
+				devID, bID, pub, now)
+		}
+
+		// Synthetic demonstrative inflows, storage, and accounting
+		muniL := 1800.0 + float64((i%4)*400)
+		boreL := 600.0 + float64((i%3)*300)
+		rwhL := roofM2 * 14.0 * 0.85
+		tankerL := 0.0
+		if i%5 == 0 {
+			tankerL = 2000.0
+		}
+		openL := capL * 0.55
+		consL := 3200.0 + float64((i%5)*500)
+		closeL := math.Max(1000, math.Min(capL, openL+muniL+boreL+rwhL+tankerL-consL))
+
+		h.Store.tankLevels = append(h.Store.tankLevels,
+			tanks.LevelReading{ID: newUUID(), TankID: tkID, BuildingID: bID, DeviceID: devID, LevelM: openL / 10000.0, VolumeLitres: openL, ReadingTime: now.Add(-24 * time.Hour), VerificationState: "ACCEPT", IsSimulated: true, CreatedAt: now},
+			tanks.LevelReading{ID: newUUID(), TankID: tkID, BuildingID: bID, DeviceID: devID, LevelM: closeL / 10000.0, VolumeLitres: closeL, ReadingTime: now, VerificationState: "ACCEPT", IsSimulated: true, CreatedAt: now},
+		)
+
+		verState := "ACCEPT"
+		if i%15 == 0 {
+			verState = "PROVISIONAL_ESCROW"
+		}
+		h.Store.measurements = append(h.Store.measurements, sources.SourceMeasurement{
+			ID: newUUID(), BuildingID: bID, OrganisationID: orgID, WaterSourceID: rwhSrcID, DeviceID: devID,
+			SourceType: sources.SourceRainwater, ReadingType: "interval_volume", VolumeLitres: rwhL,
+			Unit: "litres", MeasurementBoundary: "building_inlet", ReadingTime: now.Add(-1 * time.Hour),
+			ReceivedAt: now, EvidenceSource: "demo_seed", VerificationState: verState, VerificationReason: "DEMO_SEED_VERIFIED",
+			ConfidenceScore: 0.95, IsSimulated: true,
+		})
+
+		acc := accounting.Reconcile(accounting.ReconcileInput{
+			BuildingID: bID, OrganisationID: orgID, PeriodType: accounting.PeriodDaily,
+			PeriodStart: now.Add(-24 * time.Hour), PeriodEnd: now,
+			HasOpeningStorage: true, OpeningStorageLitres: openL,
+			HasClosingStorage: true, ClosingStorageLitres: closeL,
+			ExpectedSourcesCount: 3, ReportingSourcesCount: 3, IsSimulated: true,
+			Inflows: []accounting.InflowItem{
+				{SourceType: "municipal", MeasurementBoundary: "building_inlet", VolumeLitres: muniL, VerificationState: "ACCEPT"},
+				{SourceType: "borewell", MeasurementBoundary: "building_inlet", VolumeLitres: boreL, VerificationState: "ACCEPT"},
+				{SourceType: "tanker", MeasurementBoundary: "building_inlet", VolumeLitres: tankerL, VerificationState: "ACCEPT"},
+				{SourceType: "rainwater", MeasurementBoundary: "building_inlet", VolumeLitres: rwhL, VerificationState: verState},
+			},
+			Outflows: []accounting.OutflowItem{
+				{ConsumptionLitres: consL, VerificationState: "ACCEPT"},
+			},
+		}, now)
+		acc.ID = newUUID()
+		h.Store.accounts = append(h.Store.accounts, acc)
+
+		wardID := fmt.Sprintf("ward-%d", (i%6)+1)
+		_, _ = h.computeBuildingWISLocked(bID, wardID, i%7 == 0)
+
+		// Rainwater Bank participant + Surplus / Demand discovery
+		part := bank.Participant{
+			ID: newUUID(), BuildingID: bID, OrganisationID: orgID, WardID: wardID,
+			ParticipantType: string(b.Category), AllowSurplusSharing: i%2 == 1,
+			AllowTankerReceiving: true, EssentialReserveL: 3000, SafetyMarginL: 1000,
+			Status: "ACTIVE", EnrolledAt: now,
+		}
+		h.Store.bankParts[bID] = part
+
+		elig := bank.DiscoverEligibleSurplus(part, closeL, consL, 1.0)
+		if elig >= 1000 {
+			h.Store.surplusOffers = append(h.Store.surplusOffers, bank.SurplusOffer{
+				ID: newUUID(), BuildingID: bID, WardID: wardID,
+				EligibleSurplusLitres: elig, WaterQualityStatus: "NON_POTABLE_RWH",
+				EvidenceRef: "seed:" + extID, Status: "OPEN", CreatedAt: now,
+			})
+			surplusCount++
+
+			// Issue simulated verified water credits for eligible surplus
+			_, _ = h.Store.creditLedger.Issue(newUUID(), credits.IssueRequest{
+				BuildingID: bID, OrganisationID: orgID, WardID: wardID,
+				QuantityKL: elig / 1000.0, EvidenceRef: "seed-credit:" + extID,
+				VerificationState: "ACCEPT", MeasurementBoundary: "building_inlet",
+				WaterQualityOK: true, Actor: "demo-seed", IsSimulated: true,
+			}, now)
+		} else if i%3 == 0 {
+			h.Store.demandReqs = append(h.Store.demandReqs, bank.DemandRequest{
+				ID: newUUID(), BuildingID: bID, WardID: wardID,
+				RequestedLitres: 3500, RequiredQuality: "NON_POTABLE_RWH",
+				Priority: (i % 3) + 1, Status: "OPEN", CreatedAt: now,
+			})
+			demandCount++
+		}
+	}
+
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"seeded_buildings":  createdBuildings,
+		"total_buildings":   len(h.Store.buildings),
+		"surplus_offers":    surplusCount,
+		"demand_requests":   demandCount,
+		"bank_participants": len(h.Store.bankParts),
+		"simulated":         true,
+		"note":              "Demonstrative 100-building Hyderabad dataset with sources, calibrated tanks, reconciled accounts, WIS, Rainwater Bank offers, and water credits.",
+	})
+}

@@ -71,6 +71,19 @@ export default function Buildings() {
     }
   }
 
+  async function seed100() {
+    setError(null);
+    setLoading(true);
+    try {
+      await platformApi.seedDemo100();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not seed 100 demo buildings');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   useEffect(() => {
     void load();
   }, []);
@@ -78,6 +91,9 @@ export default function Buildings() {
   return (
     <div style={{ display: 'grid', gap: '1.25rem' }}>
       {error && <Banner tone="error">{error}</Banner>}
+      <Banner tone="info">
+        <strong>How Building Ops Works:</strong> (1) Register buildings with H3 spatial cells &amp; roof geometry → (2) Attach 4 water sources (Municipal, Borewell, Tanker, Rainwater) &amp; calibrated tanks → (3) Verify signed telemetry → (4) Reconcile S_opening + I = S_closing + O + D → (5) Compute Water Independence Score (WIS).
+      </Banner>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
         <Metric label="Registered buildings" value={buildings.length} />
         <Metric label="Selected sources" value={sources.length} hint={selected?.name ?? 'Select a building'} />
@@ -114,7 +130,7 @@ export default function Buildings() {
         </form>
       </Card>
 
-      <Card title="Building registry" actions={<Button onClick={() => void load()} disabled={loading}>Refresh</Button>}>
+      <Card title="Building registry" actions={<div style={{ display: 'flex', gap: '0.5rem' }}><Button variant="primary" onClick={() => void seed100()} disabled={loading}>Seed 100 Demo Buildings</Button><Button onClick={() => void load()} disabled={loading}>Refresh</Button></div>}>
         {buildings.length === 0 ? (
           <Empty>No buildings registered yet. Register a building above or via <code>POST /api/v1/buildings</code>.</Empty>
         ) : (

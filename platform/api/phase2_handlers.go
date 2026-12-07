@@ -89,7 +89,7 @@ func (h *Handler) computeBuildingWISLocked(bldgID, wardID string, gwDeclining bo
 		ClosingStorageLitres: totClose,
 		OccupancyCount:       b.OccupancyCount,
 		GroundwaterDeclining: gwDeclining,
-		VerifiedFraction:     1.0,
+		VerifiedFraction:     h.computeVerifiedFractionLocked(bldgID),
 	}
 	if latestAcc != nil {
 		in.MunicipalLitres = latestAcc.MunicipalInflowLitres
@@ -107,6 +107,23 @@ func (h *Handler) computeBuildingWISLocked(bldgID, wardID string, gwDeclining bo
 	res.ID = newUUID()
 	h.Store.wisScores[bldgID] = append(h.Store.wisScores[bldgID], res)
 	return res, true
+}
+
+func (h *Handler) computeVerifiedFractionLocked(bldgID string) float64 {
+	var total, accepted int
+	for _, m := range h.Store.measurements {
+		if m.BuildingID != bldgID {
+			continue
+		}
+		total++
+		if m.VerificationState == "ACCEPT" {
+			accepted++
+		}
+	}
+	if total == 0 {
+		return 0.0
+	}
+	return float64(accepted) / float64(total)
 }
 
 func (h *Handler) getBuildingWIS(w http.ResponseWriter, r *http.Request) {

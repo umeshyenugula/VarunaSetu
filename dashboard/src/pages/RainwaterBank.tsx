@@ -28,6 +28,16 @@ export default function RainwaterBank() {
     }
   }
 
+  async function seedBank() {
+    setError(null);
+    try {
+      await platformApi.seedDemo100();
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Seed failed');
+    }
+  }
+
   useEffect(() => {
     void load();
   }, []);
@@ -35,7 +45,9 @@ export default function RainwaterBank() {
   return (
     <div style={{ display: 'grid', gap: '1.25rem' }}>
       {error && <Banner tone="error">{error}</Banner>}
-      <Banner tone="info">Decision-support mode: eligible surplus is discovered only after reserving essential storage, 24h demand, and safety margins.</Banner>
+      <Banner tone="info">
+        <strong>How Rainwater Bank Works:</strong> (1) Enroll buildings with sharing permissions &amp; safety reserves → (2) Discover eligible surplus only after reserving essential storage &amp; 24h demand → (3) Match surplus donors with deficit buildings → (4) Operator approves tanker/hydraulic plan → (5) Confirm delivery &amp; issue verified water credits.
+      </Banner>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem' }}>
         <Metric label="Eligible surplus offers" value={surplus.length} />
         <Metric label="Open demand requests" value={demand.length} />
@@ -45,7 +57,8 @@ export default function RainwaterBank() {
       <Card
         title="Supply-Demand Matching"
         actions={
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <Button onClick={() => void seedBank()}>Seed 100-Building Bank Network</Button>
             <Button onClick={() => void load()}>Refresh</Button>
             <Button variant="primary" onClick={() => void runMatch()}>Match surplus & demand</Button>
           </div>

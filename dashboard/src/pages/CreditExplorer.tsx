@@ -47,6 +47,7 @@ export default function CreditExplorer() {
           <div style={{ display: 'flex', gap: '0.5rem' }}>
             <Button onClick={() => void load()}>Refresh</Button>
             <Button variant="primary" onClick={() => void verify()}>Verify hash chain</Button>
+            <a className="btn" href="#/sim3d?mode=credits">Simulate in 3D →</a>
           </div>
         }
       >

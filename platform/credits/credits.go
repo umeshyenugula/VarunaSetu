@@ -25,6 +25,7 @@ const (
 	TxTransfer TxType = "TRANSFER"
 	TxRedeem   TxType = "REDEEM"
 	TxReversal TxType = "REVERSAL"
+	TxDispute  TxType = "DISPUTE"
 )
 
 type CreditState string
@@ -33,6 +34,7 @@ const (
 	StateProvisional CreditState = "PROVISIONAL"
 	StateFinalized   CreditState = "FINALIZED"
 	StateReversed    CreditState = "REVERSED"
+	StateDisputed    CreditState = "DISPUTED"
 )
 
 type Account struct {

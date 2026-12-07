@@ -99,6 +99,10 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 
 	// Phase 2: WIS, Spatial Allocation, Water Credit Ledger, Rainwater Bank
 	h.registerPhase2Routes(mux)
+	// Hardening: Rainfall, Reputation, Quality, Witness, Lineage, KPIs, Ops
+	h.registerHardeningRoutes(mux)
+	// Demonstrative 100-building & Rainwater Bank seed
+	mux.HandleFunc("POST /api/v1/demo/seed", h.seedDemo100)
 }
 
 func (h *Handler) principal(r *http.Request) (auth.Principal, error) {

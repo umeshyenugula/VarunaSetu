@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -66,6 +67,7 @@ func (h *Handler) simStart(w http.ResponseWriter, r *http.Request) {
 	h.Store.simRuns[run.ID] = run
 	h.Store.activeRunID = run.ID
 	h.Store.mu.Unlock()
+	h.persistSimRun(r, run)
 	writeJSON(w, http.StatusCreated, run)
 }
 
@@ -141,6 +143,7 @@ func (h *Handler) simStep(w http.ResponseWriter, r *http.Request) {
 	for i := 0; i < steps; i++ {
 		run.Step()
 	}
+	h.persistSimRun(r, run)
 	writeJSON(w, http.StatusOK, run)
 }
 
@@ -190,7 +193,37 @@ func (h *Handler) simEvaluate(w http.ResponseWriter, r *http.Request) {
 	h.Store.mu.Lock()
 	h.Store.evaluations[run.ID] = rep
 	h.Store.mu.Unlock()
+	if h.Store.DB != nil {
+		_, _ = h.Store.DB.ExecContext(r.Context(),
+			`INSERT INTO simulation_evaluations (run_id, scenario_id, true_positives, true_negatives, false_positives, false_negatives, precision_score, recall_score, f1_score, false_acceptance_rate, false_quarantine_rate, mean_measurement_error_litres, data_completeness, avg_verification_latency_ms, scenario_success_rate, evaluated_at)
+			 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+			 ON CONFLICT (run_id) DO UPDATE SET true_positives=EXCLUDED.true_positives, precision_score=EXCLUDED.precision_score, recall_score=EXCLUDED.recall_score, f1_score=EXCLUDED.f1_score, evaluated_at=EXCLUDED.evaluated_at`,
+			rep.RunID, rep.ScenarioID, rep.TruePositives, rep.TrueNegatives, rep.FalsePositives, rep.FalseNegatives,
+			rep.Precision, rep.Recall, rep.F1Score, rep.FalseAcceptanceRate, rep.FalseQuarantineRate,
+			rep.MeanMeasurementErrorL, rep.DataCompleteness, rep.AvgVerificationLatencyMs, rep.ScenarioSuccessRate, rep.EvaluatedAt)
+	}
 	writeJSON(w, http.StatusOK, rep)
+}
+
+func (h *Handler) persistSimRun(r *http.Request, run *twin.SimulationRun) {
+	if h.Store.DB == nil || run == nil {
+		return
+	}
+	sc, _ := twin.GetScenario(run.ScenarioID)
+	_, _ = h.Store.DB.ExecContext(r.Context(),
+		`INSERT INTO simulation_scenarios (id, name, description, category) VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO NOTHING`,
+		sc.ID, sc.Name, sc.Description, sc.Category)
+	_, _ = h.Store.DB.ExecContext(r.Context(),
+		`INSERT INTO simulation_runs (id, scenario_id, seed, speed_factor, status, sim_clock_start, sim_clock_current)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7)
+		 ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status, sim_clock_current=EXCLUDED.sim_clock_current`,
+		run.ID, run.ScenarioID, run.Seed, run.SpeedFactor, string(run.Status), run.ClockStart, run.ClockNow)
+	for _, ev := range run.Events {
+		pb, _ := json.Marshal(ev.Payload)
+		_, _ = h.Store.DB.ExecContext(r.Context(),
+			`INSERT INTO simulation_events (run_id, sim_time, building_id, event_type, payload) VALUES ($1,$2,$3,$4,$5)`,
+			run.ID, ev.SimTime, ev.BuildingID, ev.EventType, pb)
+	}
 }
 
 func (h *Handler) simListEvaluations(w http.ResponseWriter, r *http.Request) {
