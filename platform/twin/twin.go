@@ -1,6 +1,3 @@
-// Package twin implements the VarunaSetu Urban Water Digital Twin,
-// deterministic simulation clock, 10 real-world scenarios, and strict
-// hidden-ground-truth evaluation.
 package twin
 
 import (
@@ -30,20 +27,20 @@ const (
 )
 
 type TwinBuilding struct {
-	ID              string  `json:"id"`
-	Name            string  `json:"name"`
-	Category        string  `json:"category"`
-	H3Index         string  `json:"h3_index"`
-	Lat             float64 `json:"lat"`
-	Lng             float64 `json:"lng"`
-	RoofAreaM2      float64 `json:"roof_area_m2"`
-	RunoffCoeff     float64 `json:"runoff_coeff"`
-	TankCapacityL   float64 `json:"tank_capacity_l"`
-	StorageLitres   float64 `json:"storage_litres"`
-	BaseDemandLPerH float64 `json:"base_demand_l_per_h"`
-	MunicipalAvail  float64 `json:"municipal_avail"` // 0..1
-	SensorHealth    string  `json:"sensor_health"`
-	WISScore        float64 `json:"wis_score"`
+	ID              string                   `json:"id"`
+	Name            string                   `json:"name"`
+	Category        string                   `json:"category"`
+	H3Index         string                   `json:"h3_index"`
+	Lat             float64                  `json:"lat"`
+	Lng             float64                  `json:"lng"`
+	RoofAreaM2      float64                  `json:"roof_area_m2"`
+	RunoffCoeff     float64                  `json:"runoff_coeff"`
+	TankCapacityL   float64                  `json:"tank_capacity_l"`
+	StorageLitres   float64                  `json:"storage_litres"`
+	BaseDemandLPerH float64                  `json:"base_demand_l_per_h"`
+	MunicipalAvail  float64                  `json:"municipal_avail"`
+	SensorHealth    string                   `json:"sensor_health"`
+	WISScore        float64                  `json:"wis_score"`
 	LastAccount     *accounting.WaterAccount `json:"last_account,omitempty"`
 }
 
@@ -81,46 +78,46 @@ type SimEvent struct {
 }
 
 type EvaluationReport struct {
-	RunID                   string         `json:"run_id"`
-	ScenarioID              string         `json:"scenario_id"`
-	Seed                    int64          `json:"seed"`
-	TotalObservations       int            `json:"total_observations"`
-	TruePositives           int            `json:"true_positives"`
-	TrueNegatives           int            `json:"true_negatives"`
-	FalsePositives          int            `json:"false_positives"`
-	FalseNegatives          int            `json:"false_negatives"`
-	Precision               float64        `json:"precision"`
-	Recall                  float64        `json:"recall"`
-	F1Score                 float64        `json:"f1_score"`
-	FalseAcceptanceRate     float64        `json:"false_acceptance_rate"`
-	FalseQuarantineRate     float64        `json:"false_quarantine_rate"`
-	MeanMeasurementErrorL   float64        `json:"mean_measurement_error_litres"`
-	DataCompleteness        float64        `json:"data_completeness"`
-	AvgVerificationLatencyMs float64       `json:"avg_verification_latency_ms"`
-	ScenarioSuccessRate     float64        `json:"scenario_success_rate"`
-	KnownLimitationsNote    string         `json:"known_limitations_note,omitempty"`
-	EvaluatedAt             time.Time      `json:"evaluated_at"`
+	RunID                    string    `json:"run_id"`
+	ScenarioID               string    `json:"scenario_id"`
+	Seed                     int64     `json:"seed"`
+	TotalObservations        int       `json:"total_observations"`
+	TruePositives            int       `json:"true_positives"`
+	TrueNegatives            int       `json:"true_negatives"`
+	FalsePositives           int       `json:"false_positives"`
+	FalseNegatives           int       `json:"false_negatives"`
+	Precision                float64   `json:"precision"`
+	Recall                   float64   `json:"recall"`
+	F1Score                  float64   `json:"f1_score"`
+	FalseAcceptanceRate      float64   `json:"false_acceptance_rate"`
+	FalseQuarantineRate      float64   `json:"false_quarantine_rate"`
+	MeanMeasurementErrorL    float64   `json:"mean_measurement_error_litres"`
+	DataCompleteness         float64   `json:"data_completeness"`
+	AvgVerificationLatencyMs float64   `json:"avg_verification_latency_ms"`
+	ScenarioSuccessRate      float64   `json:"scenario_success_rate"`
+	KnownLimitationsNote     string    `json:"known_limitations_note,omitempty"`
+	EvaluatedAt              time.Time `json:"evaluated_at"`
 }
 
 type SimulationRun struct {
-	mu          sync.RWMutex
-	ID          string              `json:"id"`
-	ScenarioID  string              `json:"scenario_id"`
-	Seed        int64               `json:"seed"`
-	SpeedFactor float64             `json:"speed_factor"`
-	Status      RunStatus           `json:"status"`
-	ClockStart  time.Time           `json:"sim_clock_start"`
-	ClockNow    time.Time           `json:"sim_clock_current"`
-	StepCount     int                 `json:"step_count"`
-	MaxSteps      int                 `json:"max_steps"`
-	Overrides     SimOverrides        `json:"overrides"`
-	Buildings     []*TwinBuilding     `json:"buildings"`
-	Events        []SimEvent          `json:"events"`
-	LastPlan      *allocation.Plan    `json:"last_allocation_plan,omitempty"`
-	MeanWIS       float64             `json:"mean_wis"`
-	CreditsIssued float64             `json:"credits_issued_kl"`
-	Evaluation    *EvaluationReport   `json:"evaluation,omitempty"`
-	groundTruth   []GroundTruthRecord // strictly unexported from JSON APIs
+	mu            sync.RWMutex
+	ID            string            `json:"id"`
+	ScenarioID    string            `json:"scenario_id"`
+	Seed          int64             `json:"seed"`
+	SpeedFactor   float64           `json:"speed_factor"`
+	Status        RunStatus         `json:"status"`
+	ClockStart    time.Time         `json:"sim_clock_start"`
+	ClockNow      time.Time         `json:"sim_clock_current"`
+	StepCount     int               `json:"step_count"`
+	MaxSteps      int               `json:"max_steps"`
+	Overrides     SimOverrides      `json:"overrides"`
+	Buildings     []*TwinBuilding   `json:"buildings"`
+	Events        []SimEvent        `json:"events"`
+	LastPlan      *allocation.Plan  `json:"last_allocation_plan,omitempty"`
+	MeanWIS       float64           `json:"mean_wis"`
+	CreditsIssued float64           `json:"credits_issued_kl"`
+	Evaluation    *EvaluationReport `json:"evaluation,omitempty"`
+	groundTruth   []GroundTruthRecord
 	creditLedger  *credits.Ledger
 	rng           *rand.Rand
 	verifier      *verifier.Verifier
@@ -142,13 +139,13 @@ func NewSimulationRun(id string, sc ScenarioSpec, seed int64, speed float64) (*S
 	bldgs := buildHyderabadTwinFleet(rng, sc)
 
 	return &SimulationRun{
-		ID:          id,
-		ScenarioID:  sc.ID,
-		Seed:        seed,
-		SpeedFactor: speed,
-		Status:      StatusCreated,
-		ClockStart:  clockStart,
-		ClockNow:    clockStart,
+		ID:           id,
+		ScenarioID:   sc.ID,
+		Seed:         seed,
+		SpeedFactor:  speed,
+		Status:       StatusCreated,
+		ClockStart:   clockStart,
+		ClockNow:     clockStart,
 		MaxSteps:     sc.Steps,
 		Buildings:    bldgs,
 		creditLedger: credits.NewLedger(),
@@ -226,9 +223,6 @@ func (r *SimulationRun) Stop() {
 	r.Status = StatusStopped
 }
 
-// Step advances the simulation clock by 1 hour, updates physical ground truth,
-// generates reported telemetry (without exposing ground truth to the verifier),
-// runs real verification + accounting, and records events.
 func (r *SimulationRun) Step() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -263,7 +257,6 @@ func (r *SimulationRun) Step() {
 			rainMM = 38.0
 		}
 
-		// 1. Physical Ground Truth
 		muniActual := 250.0 * b.MunicipalAvail * muniFactor
 		boreActual := 0.0
 		consActual := b.BaseDemandLPerH * demandMult
@@ -278,13 +271,12 @@ func (r *SimulationRun) Step() {
 		}
 		rwhActual := rainMM * b.RoofAreaM2 * b.RunoffCoeff
 		if (sc.ID == "rwh_underperformance" || sc.ID == "combined_monsoon_disruption") && idx%2 == 0 {
-			rwhActual *= 0.35 // clogged filter / diversion
+			rwhActual *= 0.35
 		}
 		totalInActual := muniActual + boreActual + tankerActual + rwhActual
 		closeActual := math.Max(0, math.Min(b.TankCapacityL, openL+totalInActual-consActual))
 		b.StorageLitres = closeActual
 
-		// 2. Reported Telemetry (with scenario fault injection)
 		reportedMuni := muniActual
 		reportedRainL := rwhActual
 		reportedTanker := tankerActual
@@ -295,14 +287,14 @@ func (r *SimulationRun) Step() {
 		switch sc.ID {
 		case "tanker_discrepancy", "combined_stress_tanker_credits":
 			if tankerActual > 0 && idx%3 == 0 {
-				reportedTanker = tankerActual + 1800.0 // inflated invoice/claim
+				reportedTanker = tankerActual + 1800.0
 				expectedAnomaly = true
 				expectedDecision = string(verifier.StateQuarantine)
 				faultLabel = "tanker_delivery_discrepancy"
 			}
 		case "sensor_failure", "combined_monsoon_disruption":
 			if idx%4 == 0 {
-				reportedMuni *= 1.45 // drift
+				reportedMuni *= 1.45
 				expectedAnomaly = true
 				expectedDecision = string(verifier.StateProvisionalEscrow)
 				b.SensorHealth = "DEGRADED"
@@ -344,14 +336,14 @@ func (r *SimulationRun) Step() {
 			}
 		case "coordinated_manipulation":
 			if idx < 5 {
-				reportedRainL = 5000.0 // coordinated false claim
+				reportedRainL = 5000.0
 				expectedAnomaly = true
 				expectedDecision = string(verifier.StateQuarantine)
 				faultLabel = "coordinated_manipulation"
 			}
 		case "storage_reconciliation_failure":
 			if idx == 0 {
-				// Unrecorded loss in ground truth vs reported closing storage
+
 				closeActual = math.Max(0, closeActual-900.0)
 				b.StorageLitres = closeActual
 				expectedAnomaly = true
@@ -360,7 +352,6 @@ func (r *SimulationRun) Step() {
 			}
 		}
 
-		// 3. Run real verification (verifier sees ONLY reported telemetry)
 		startVerify := time.Now()
 		vRes := verification.VerifySourceMeasurement(verification.SourceVerificationInput{
 			BuildingID:          b.ID,
@@ -384,8 +375,7 @@ func (r *SimulationRun) Step() {
 			reason = "TANKER_TANK_DELTA_MISMATCH"
 		}
 		if sc.ID == "coordinated_manipulation" && idx < 5 {
-			// Documented spatial consensus limit: if peers collude without radar,
-			// peer-only consensus can be fooled unless radar bound catches it.
+
 			rRes := r.verifier.Evaluate(verifier.Reading{
 				DeviceID:       "rwh-" + b.ID,
 				Timestamp:      r.ClockNow,
@@ -402,7 +392,6 @@ func (r *SimulationRun) Step() {
 		}
 		latencyMs := float64(time.Since(startVerify).Microseconds()) / 1000.0
 
-		// 4. Run real Building Water Accounting
 		acc := accounting.Reconcile(accounting.ReconcileInput{
 			BuildingID:            b.ID,
 			PeriodType:            accounting.PeriodHourly,
@@ -427,7 +416,6 @@ func (r *SimulationRun) Step() {
 		}, r.ClockNow)
 		b.LastAccount = &acc
 
-		// 5. Compute WIS & issue verified RWH credits using actual verification outcome
 		verifiedFrac := 1.0
 		if decision == string(verifier.StateQuarantine) {
 			verifiedFrac = 0.25
@@ -467,7 +455,6 @@ func (r *SimulationRun) Step() {
 			}
 		}
 
-		// Collect allocation node state for ward-level dispatch recommendations
 		surplus := math.Max(0, closeActual-b.TankCapacityL*0.6)
 		deficit := math.Max(0, b.TankCapacityL*0.4-closeActual)
 		allocNodes = append(allocNodes, allocation.Node{
@@ -557,7 +544,6 @@ func driftForFault(fault string) *float64 {
 	return nil
 }
 
-// GroundTruthSnapshot returns hidden ground truth ONLY for the authorized evaluator.
 func (r *SimulationRun) GroundTruthSnapshot() []GroundTruthRecord {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

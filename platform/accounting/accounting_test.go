@@ -20,7 +20,7 @@ func TestReconcileExactBalanceAndTransferExclusion(t *testing.T) {
 		Inflows: []InflowItem{
 			{SourceType: "municipal", MeasurementBoundary: "building_inlet", VolumeLitres: 3000, VerificationState: "ACCEPT"},
 			{SourceType: "rainwater", MeasurementBoundary: "building_inlet", VolumeLitres: 1000, VerificationState: "ACCEPT"},
-			{SourceType: "rainwater", MeasurementBoundary: "internal_transfer", VolumeLitres: 1000, VerificationState: "ACCEPT"}, // must NOT double count
+			{SourceType: "rainwater", MeasurementBoundary: "internal_transfer", VolumeLitres: 1000, VerificationState: "ACCEPT"},
 		},
 		Outflows: []OutflowItem{
 			{ConsumptionLitres: 4800, VerificationState: "ACCEPT"},
@@ -29,7 +29,6 @@ func TestReconcileExactBalanceAndTransferExclusion(t *testing.T) {
 		ReportingSourcesCount: 2,
 	}, now)
 
-	// S_open (5000) + I (4000) = 9000; S_close (4000) + O (4800 + 200) = 9000 => D = 0
 	if acc.TotalInflowLitres != 4000 {
 		t.Fatalf("expected total inflow 4000 (transfer excluded), got %.2f", acc.TotalInflowLitres)
 	}
@@ -62,7 +61,7 @@ func TestReconcileInsufficientEvidenceAndReviewRequired(t *testing.T) {
 		ClosingStorageLitres: 2000,
 		Outflows:             []OutflowItem{{ConsumptionLitres: 3000, VerificationState: "ACCEPT"}},
 	}, now)
-	// 10000 - (2000 + 3000) = 5000 unexplained
+
 	if discrepancy.Status != StatusReviewRequired || discrepancy.UnexplainedDiffLitres != 5000 {
 		t.Fatalf("expected REVIEW_REQUIRED with diff 5000, got %s / %.2f", discrepancy.Status, discrepancy.UnexplainedDiffLitres)
 	}

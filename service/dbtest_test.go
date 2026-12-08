@@ -236,7 +236,6 @@ func doJSON(t *testing.T, h http.Handler, method, path string) (*http.Response, 
 	return resp, out
 }
 
-// canonical test cell (Hyderabad area, res 9) for tests needing valid H3.
 func testCell(t *testing.T) string {
 	t.Helper()
 	c, err := spatial.CellAt(17.3850, 78.4867, spatial.DefaultResolution)

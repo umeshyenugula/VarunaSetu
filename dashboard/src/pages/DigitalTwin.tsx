@@ -86,7 +86,7 @@ export default function DigitalTwin() {
             <input type="checkbox" checked={injectFault} onChange={(e) => setInjectFault(e.target.checked)} />
             <span>Inject Fault</span>
           </label>
-          <Button variant="primary" onClick={() => void start()}>Start scenario</Button>
+          <Button variant="accent" onClick={() => void start()}>Start scenario</Button>
           <Button onClick={() => void step()} disabled={!run || run.status === 'COMPLETED' || run.status === 'STOPPED'}>Step (+1h)</Button>
           <Button onClick={() => void evaluate()} disabled={!run}>Evaluate ground truth</Button>
         </div>
@@ -95,10 +95,13 @@ export default function DigitalTwin() {
       {run && (
         <>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem' }}>
-            <Metric label="Run status" value={run.status} hint={`Step ${run.step_count}/${run.max_steps}`} />
-            <Metric label="Sim clock" value={new Date(run.sim_clock_current).toISOString().slice(0, 16)} />
+            <Metric label="Run status" value={run.status} accent={run.status === 'RUNNING'} hint={`Step ${run.step_count}/${run.max_steps}`} />
+            <Metric label="Sim clock" value={new Date(run.sim_clock_current).toISOString().slice(0, 16).replace("T", " ")} />
             <Metric label="Virtual buildings" value={run.buildings?.length ?? 0} />
             <Metric label="Telemetry events" value={run.events?.length ?? 0} />
+          </div>
+          <div className="meter" style={{ gridTemplateColumns: '1fr' }}>
+            <div className="meter-bar" style={{ height: 6 }}><i style={{ width: `${Math.round((run.step_count / Math.max(1, run.max_steps)) * 100)}%` }} /></div>
           </div>
 
           {evalReport && (
@@ -123,6 +126,7 @@ export default function DigitalTwin() {
                     <th>H3 Cell</th>
                     <th>Storage (L)</th>
                     <th>Capacity (L)</th>
+                    <th>Fill level</th>
                     <th>Sensor Health</th>
                   </tr>
                 </thead>
@@ -134,7 +138,12 @@ export default function DigitalTwin() {
                       <td><code>{b.h3_index}</code></td>
                       <td>{Math.round(b.storage_litres).toLocaleString()}</td>
                       <td>{Math.round(b.tank_capacity_l).toLocaleString()}</td>
-                      <td>{b.sensor_health}</td>
+                      <td style={{ minWidth: 110 }}>
+                        <div className="meter-bar">
+                          <i style={{ width: `${Math.min(100, Math.round((b.storage_litres / Math.max(1, b.tank_capacity_l)) * 100))}%`, background: b.storage_litres / Math.max(1, b.tank_capacity_l) < 0.2 ? 'var(--quarantine)' : 'var(--accent)' }} />
+                        </div>
+                      </td>
+                      <td><span className={`badge ${b.sensor_health === 'HEALTHY' ? 'accept' : b.sensor_health === 'DEGRADED' ? 'escrow' : 'quarantine'}`}>{b.sensor_health}</span></td>
                     </tr>
                   ))}
                 </tbody>

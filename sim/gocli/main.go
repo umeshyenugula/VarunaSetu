@@ -1,25 +1,3 @@
-// Command gocli is a test harness for cross-language consistency checks.
-//
-// It is deliberately outside the verifier package and does not change any Go
-// implementation. It reads one JSON request from a file (or stdin), replays a
-// sequence of verifier.Reading evaluations and ResolveEscrows sweeps with the
-// default configuration, and writes the decisions and resolutions as JSON.
-//
-// Request shape:
-//
-//	{
-//	  "neighbors": {"cell-a": ["cell-b", "cell-c"]},
-//	  "steps": [
-//	    {"type": "reading", "device_id": "...", "timestamp": "2024-01-01T00:00:00Z",
-//	     "claimed_litres": 100, "roof_area_m2": 100, "runoff_coeff": 1,
-//	     "stored_litres": 0, "capacity_litres": 100000, "radar_mm": 0,
-//	     "cell_id": "cell-a"},
-//	    {"type": "sweep", "now": "2024-01-01T00:15:00Z"}
-//	  ]
-//	}
-//
-// An empty reading timestamp means the Go zero time (used to exercise
-// INVALID_INPUT).
 package main
 
 import (
@@ -182,7 +160,7 @@ func main() {
 
 	var input request
 	decoder := json.NewDecoder(reader)
-	// Allow extra metadata fields (e.g. fixture_version, description) in fixture files.
+
 	if err := decoder.Decode(&input); err != nil {
 		fmt.Fprintf(os.Stderr, "decode request: %v\n", err)
 		os.Exit(2)

@@ -28,13 +28,13 @@ from typing import Any, Sequence
 try:
     from . import three_state as ts
 except ImportError:
-    import three_state as ts  # type: ignore[no-redef]
+    import three_state as ts
 
 BASE = datetime(2025, 8, 1, tzinfo=timezone.utc)
 SEEDS = (1, 2, 3, 4, 5)
 ATTACKER_FRACTIONS = (0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80)
 NEIGHBOR_COMPROMISED_COUNTS = (0, 1, 2, 3, 4, 5, 6)
-PEER_DENSITIES = (6, 10, 16, 24, 32)  # devices per cell
+PEER_DENSITIES = (6, 10, 16, 24, 32)
 RADAR_LAG_SCENARIOS = (
     {"key": "no_lag", "lag_s": 0, "corroborates": True, "description": "Wet radar available at attack time (no lag)."},
     {"key": "lag_within_ttl", "lag_s": 300, "corroborates": True, "description": "Radar corroborates 5 minutes after escrow, within 15-minute TTL."},
@@ -42,11 +42,10 @@ RADAR_LAG_SCENARIOS = (
     {"key": "no_radar", "lag_s": None, "corroborates": False, "description": "Radar remains dry/no update through TTL (persistent lag/unavailable)."},
 )
 
-
 @dataclass
 class AttackCounts:
     attacks: int = 0
-    accepted: int = 0  # attack succeeded in getting value accepted/corroborated
+    accepted: int = 0
     quarantined: int = 0
     escrowed: int = 0
     escrow_corroborated: int = 0
@@ -61,16 +60,13 @@ class AttackCounts:
     def quarantine_rate(self) -> float:
         return self.quarantined / self.attacks if self.attacks else 0.0
 
-
 def _fmt(v: float) -> str:
     return f"{v:.6f}"
-
 
 def _mean_std(vals: Sequence[float]) -> tuple[float, float]:
     if not vals:
         return 0.0, 0.0
     return statistics.fmean(vals), (statistics.stdev(vals) if len(vals) > 1 else 0.0)
-
 
 def _reading(device: str, cell: str, when: datetime, depth_mm: float, radar_mm: float) -> ts.Reading:
     return ts.Reading(
@@ -79,9 +75,7 @@ def _reading(device: str, cell: str, when: datetime, depth_mm: float, radar_mm: 
         stored_litres=0.0, capacity_litres=100_000.0, radar_mm=radar_mm, cell_id=cell,
     )
 
-
 _RADAR_LAG_INDEX = {x["key"]: i for i, x in enumerate(RADAR_LAG_SCENARIOS)}
-
 
 def run_case(
     *,
@@ -95,11 +89,9 @@ def run_case(
     return _run_case_precise(seed=seed, attacker_fraction=attacker_fraction, neighbor_compromised=neighbor_compromised,
                              peer_density=peer_density, radar_lag_key=radar_lag_key, trials=trials)
 
-
 def _run_case_precise(*, seed: int, attacker_fraction: float, neighbor_compromised: int,
                       peer_density: int, radar_lag_key: str, trials: int) -> AttackCounts:
     lag = next(x for x in RADAR_LAG_SCENARIOS if x["key"] == radar_lag_key)
-    # Stable seed derivation (no Python hash()).
     case_seed = (
         seed * 1_000_003
         + int(round(attacker_fraction * 100)) * 10_007
@@ -114,14 +106,13 @@ def _run_case_precise(*, seed: int, attacker_fraction: float, neighbor_compromis
 
     for trial in range(trials):
         v = ts.ThreeStateVerifier()
-        configured = all_neighbors[:6]  # up to 6 neighbors modeled
+        configured = all_neighbors[:6]
         v.set_neighbors(target, configured)
         n_attackers = max(0, min(peer_density, round(attacker_fraction * peer_density)))
         n_honest = peer_density - n_attackers
         when = BASE + timedelta(seconds=trial * 7200)
         attack_depth = 9.0
         dry_radar = 0.0
-        # Honest readings under dry radar (low depth) establish context.
         for j in range(n_honest):
             v.evaluate(_reading(f"h{j}", target, when + timedelta(seconds=j), 0.2, dry_radar))
 
@@ -132,14 +123,12 @@ def _run_case_precise(*, seed: int, attacker_fraction: float, neighbor_compromis
             d = v.evaluate(_reading(dev, target, ts_read, attack_depth, dry_radar))
             attack_outcomes.append((d.state, dev, target, ts_read))
 
-        # Populate neighbors: first `neighbor_compromised` of the 6 are compromised.
         for ni, nb in enumerate(configured):
             compromised = ni < neighbor_compromised
             for d in range(3):
                 depth = attack_depth if compromised else 0.3
                 v.evaluate(_reading(f"{nb}-d{d}", nb, when + timedelta(seconds=200), depth, 0.0))
 
-        # Radar lag / corroboration.
         if lag["lag_s"] is not None and lag["lag_s"] > 0 and lag["key"] != "no_radar":
             probe_t = when + timedelta(seconds=100 + lag["lag_s"])
             v.evaluate(_reading("probe", target, probe_t, 0.2, 1.0 if lag["corroborates"] else 0.0))
@@ -169,7 +158,6 @@ def _run_case_precise(*, seed: int, attacker_fraction: float, neighbor_compromis
             else:
                 counts.quarantined += 1
     return counts
-
 
 def run(output_dir: Path, seeds: Sequence[int] = SEEDS, trials: int = 120) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -201,7 +189,6 @@ def run(output_dir: Path, seeds: Sequence[int] = SEEDS, trials: int = 120) -> No
             "quarantine_rate_mean": _fmt(m_qr), "quarantine_rate_std": _fmt(s_qr),
         }
         rows.append(row)
-        # Failure case reporting: high success under collusion/majority/lag conditions.
         if m_sr >= 0.5 and attacks > 0:
             failures.append({
                 "condition": f"af={af}, neighbor_compromised={nc}, density={pd}, lag={lag['key']}",
@@ -215,7 +202,6 @@ def run(output_dir: Path, seeds: Sequence[int] = SEEDS, trials: int = 120) -> No
         w.writeheader()
         w.writerows(rows)
 
-    # Summary slices.
     summary_rows = _summaries(rows)
     sum_path = output_dir / "adversarial_summary.csv"
     with sum_path.open("w", newline="", encoding="utf-8") as f:
@@ -229,7 +215,6 @@ def run(output_dir: Path, seeds: Sequence[int] = SEEDS, trials: int = 120) -> No
     (output_dir / "ADVERSARIAL.md").write_text(_report(rows, failures), encoding="utf-8", newline="\n")
     print(f"wrote {csv_path} ({len(rows)} rows)")
 
-
 def _mechanism(af: float, nc: int, lag: str) -> str:
     parts = []
     if af >= 0.6:
@@ -242,10 +227,8 @@ def _mechanism(af: float, nc: int, lag: str) -> str:
         parts.append("wet-radar/no-lag case should usually limit escrow abuse; inspect quarantines")
     return "; ".join(parts) or "inspect row details"
 
-
 def _summaries(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     out = []
-    # By attacker fraction (averaged over other factors).
     for af in ATTACKER_FRACTIONS:
         subset = [r for r in rows if r["attacker_fraction"] == af]
         out.append(_agg("by_attacker_fraction", f"attacker_fraction={af}", subset))
@@ -260,7 +243,6 @@ def _summaries(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         out.append(_agg("by_radar_lag", f"radar_lag={lag['key']}", subset))
     return out
 
-
 def _agg(kind: str, label: str, subset: list[dict[str, Any]]) -> dict[str, Any]:
     def f(k: str) -> float:
         return statistics.fmean(float(r[k]) for r in subset) if subset else 0.0
@@ -272,7 +254,6 @@ def _agg(kind: str, label: str, subset: list[dict[str, Any]]) -> dict[str, Any]:
         "accepted_attacks": sum(int(r["accepted_attacks"]) for r in subset),
         "escrow_corroborated": sum(int(r["escrow_corroborated"]) for r in subset),
     }
-
 
 def _report(rows: list[dict[str, Any]], failures: list[dict[str, Any]]) -> str:
     lines = [
@@ -331,7 +312,6 @@ def _report(rows: list[dict[str, Any]], failures: list[dict[str, Any]]) -> str:
     ]
     return "\n".join(lines) + "\n"
 
-
 def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Adversarial simulation (Phase 2).")
     p.add_argument("--output-dir", default="docs/results/phase2/adversarial")
@@ -341,7 +321,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     seeds = tuple(int(s.strip()) for s in args.seeds.split(",") if s.strip())
     run(Path(args.output_dir), seeds=seeds, trials=args.trials)
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

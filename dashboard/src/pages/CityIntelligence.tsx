@@ -2,6 +2,20 @@ import { useEffect, useState } from 'react';
 import { platformApi, type CityOverview } from '../api/platformClient';
 import { Banner, Button, Card, Empty, Metric, TableWrap } from '../ui';
 
+function SourceMix({ cell }: { cell: CityOverview['cells'][number] }) {
+  const shares: [string, number][] = [
+    ['src-municipal', cell.municipal_share],
+    ['src-borewell', cell.borewell_share],
+    ['src-tanker', cell.tanker_share],
+    ['src-rainwater', cell.rainwater_share],
+  ];
+  return (
+    <div className="mixbar" title={`Municipal ${Math.round(cell.municipal_share * 100)}% · Borewell ${Math.round(cell.borewell_share * 100)}% · Tanker ${Math.round(cell.tanker_share * 100)}% · Rainwater ${Math.round(cell.rainwater_share * 100)}%`}>
+      {shares.filter(([, v]) => v > 0).map(([cls, v]) => <span key={cls} className={cls} style={{ width: `${v * 100}%` }} />)}
+    </div>
+  );
+}
+
 export default function CityIntelligence() {
   const [res, setRes] = useState(9);
   const [overview, setOverview] = useState<CityOverview | null>(null);
@@ -65,6 +79,7 @@ export default function CityIntelligence() {
                   <th>Borewell %</th>
                   <th>Tanker %</th>
                   <th>Rainwater %</th>
+                  <th>Source mix</th>
                   <th>Storage Risk</th>
                 </tr>
               </thead>
@@ -78,6 +93,7 @@ export default function CityIntelligence() {
                     <td>{Math.round(c.borewell_share * 100)}%</td>
                     <td>{Math.round(c.tanker_share * 100)}%</td>
                     <td>{Math.round(c.rainwater_share * 100)}%</td>
+                    <td style={{ minWidth: 120 }}><SourceMix cell={c} /></td>
                     <td>{c.storage_risk_score.toFixed(2)}</td>
                   </tr>
                 ))}

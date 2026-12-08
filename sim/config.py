@@ -26,70 +26,45 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-
-# ---------------------------------------------------------------------------
-# Experiment size and seeds
-# ---------------------------------------------------------------------------
-
 EVENTS_PER_SEED = 100_000
 SEEDS = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
 
-# Stable run order for progress output and CSV rows.
 METHOD_ORDER = ("static", "physics", "peer", "hybrid")
 
 DEFAULT_OUTPUT_DIR = "docs/results"
 FLOAT_DECIMALS = 6
 
-
-# ---------------------------------------------------------------------------
-# Synthetic world
-# ---------------------------------------------------------------------------
-
 CELLS = 16
 DEVICES_PER_CELL = 32
 DURATION_S = 24 * 60 * 60
 
-# Device characteristics. One device keeps the same roof and runoff
-# coefficient for the whole run so its effective-depth conversion is stable.
 ROOF_AREA_M2_RANGE = (80.0, 200.0)
 RUNOFF_COEFF_RANGE = (0.80, 0.95)
 
-# Capacity is deliberately large enough that the storage/catchment check is
-# not the discriminating rule. Capacity validation is part of all four
-# methods and is documented as a non-factor in METHOD.md.
 TANK_CAPACITY_L = 100_000.0
 STORED_LITRES_RANGE = (0.0, 1_000.0)
 
-# Honest sensor noise on the effective depth, in mm.
 SENSOR_NOISE_MM = 0.20
 
-# Radar error model for ordinary rain: multiplicative and additive noise.
 RADAR_REL_NOISE = 0.05
 RADAR_ABS_NOISE_MM = 0.15
 RADAR_GAIN_RANGE = (0.75, 1.25)
 
-# Ordinary storms are Gaussian pulses in time. Widths are broad enough that
-# peers inside a 10-minute window normally see a coherent depth.
 STORMS_PER_CELL = (1, 3)
 STORM_CENTRE_FRACTION_RANGE = (0.10, 0.90)
 STORM_WIDTH_S = (45 * 60, 120 * 60)
 STORM_PEAK_MM = (2.0, 12.0)
 BASELINE_MM = (0.0, 0.6)
 
-# Microburst: one cell gets a short, intense pulse that the radar under-reads.
 MICROBURST_CENTRE_FRACTION_RANGE = (0.25, 0.75)
 MICROBURST_PEAK_MM = (30.0, 45.0)
 MICROBURST_WIDTH_S = (15 * 60, 25 * 60)
 MICROBURST_RADAR_CATCH_RANGE = (0.30, 0.45)
 
-# Attack amplitudes. These are fabrication magnitudes, not verifier
-# thresholds; they are fixed before evaluation.
 NORMAL_OVERCLAIM_MM = (8.0, 20.0)
 SPIKE_OVERCLAIM_MM = (15.0, 60.0)
 DRY_SPOOF_CLAIM_MM = (3.0, 15.0)
 
-# Radar-bounded spoofing: the radar is wet but the true rainfall is light.
-# Attackers claim just under the radar-derived physical bound.
 RADAR_BOUNDED_TRUE_MM = (0.2, 1.0)
 RADAR_BOUNDED_RADAR_MM = (4.0, 8.0)
 RADAR_BOUNDED_CLAIM_FRACTION = (0.75, 0.98)
@@ -98,24 +73,14 @@ RADAR_BOUNDED_MAX_FRACTION = 0.99
 RADAR_BOUNDED_MIN_OVERCLAIM_MM = 0.5
 RADAR_BOUNDED_RADAR_NOISE_MM = 0.25
 
-# Coordinated peer compromise: a fixed fraction of devices per cell fabricate
-# a coherent rainy reading while the radar is dry.
 COORDINATED_CLAIM_MEAN_MM = 9.0
 COORDINATED_CLAIM_SD_MM = 0.3
 COORDINATED_MIN_OVERCLAIM_MM = 1.0
 COORDINATED_TRUE_MM = (0.05, 0.15)
 
-# Stable mapping from (seed, scenario) to one integer RNG seed.
 SEED_STRIDE = 1000
 
-# Dry radar values used by dry-weather and coordinated scenarios.
 DRY_RADAR_MM = (0.0, 0.4)
-
-
-# ---------------------------------------------------------------------------
-# Scenario definitions
-# ---------------------------------------------------------------------------
-
 
 @dataclass(frozen=True)
 class Scenario:
@@ -134,7 +99,6 @@ class Scenario:
     radar_mode: str
     compromised_fraction: float
     description: str
-
 
 SCENARIOS = (
     Scenario(
@@ -224,11 +188,6 @@ SCENARIOS = (
         ),
     ),
 )
-
-
-# ---------------------------------------------------------------------------
-# Verifier parameters (mirroring the Go defaults where applicable)
-# ---------------------------------------------------------------------------
 
 ALPHA = 1.15
 BETA_MM = 2.0

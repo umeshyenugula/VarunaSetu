@@ -34,5 +34,17 @@ describe('platform routes', () => {
     window.location.hash = '#/credits';
     rerender(<App />);
     expect(await screen.findByRole('heading', { name: 'Verifiable water credit ledger' })).toBeInTheDocument();
+
+    window.location.hash = '#/water-intel';
+    rerender(<App />);
+    expect(await screen.findByRole('heading', { name: 'Water intelligence & Sankey' })).toBeInTheDocument();
+
+    window.location.hash = '#/ml-intel';
+    rerender(<App />);
+    expect(await screen.findByRole('heading', { name: 'ML intelligence & forecasting' })).toBeInTheDocument();
+
+    window.location.hash = '#/geo-analytics';
+    rerender(<App />);
+    expect(await screen.findByRole('heading', { name: 'Geospatial analytics' })).toBeInTheDocument();
   });
 });

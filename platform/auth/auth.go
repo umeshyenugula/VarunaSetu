@@ -1,5 +1,3 @@
-// Package auth provides organisation management, membership, and role-based
-// access control (RBAC) with strict organisation isolation for VarunaSetu.
 package auth
 
 import (
@@ -85,9 +83,6 @@ func HashAPIKey(raw string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// CheckOrgAccess enforces organisation isolation. Platform admins and read-only
-// city authorities can inspect cross-org aggregated/authorized views; normal
-// org members are strictly isolated to their own organisation.
 func (p Principal) CheckOrgAccess(orgID string) error {
 	if p.Role == RolePlatformAdmin {
 		return nil
@@ -122,13 +117,11 @@ func (p Principal) CanViewPrivateBuildingDetails(orgID string) bool {
 		return true
 	}
 	if p.Role == RoleReadOnlyAuthority {
-		return false // authority sees aggregated/city views, not private occupancy/exact coords
+		return false
 	}
 	return p.OrganisationID == orgID
 }
 
-// CanAccessGroundTruth ensures simulation ground truth is strictly restricted
-// to simulation evaluators / platform admins and never exposed to production telemetry roles.
 func (p Principal) CanAccessGroundTruth() bool {
 	return p.Role == RolePlatformAdmin || p.Role == RoleAuditor
 }
@@ -137,7 +130,6 @@ type KeyLookup interface {
 	LookupAPIKey(ctx context.Context, keyHash string) (Membership, error)
 }
 
-// ExtractAPIKey reads X-API-Key or Authorization: Bearer <key>.
 func ExtractAPIKey(r *http.Request) string {
 	if k := strings.TrimSpace(r.Header.Get("X-API-Key")); k != "" {
 		return k

@@ -7,9 +7,6 @@ import (
 	"time"
 )
 
-// The five checks required by Phase 1 Task C are the TestSecurity_* functions
-// below. The additional tests pin order and boundary behaviour.
-
 func TestSecurity_ValidSignatureAccepted(t *testing.T) {
 	_, _, signer, v := newTestSetup(t)
 	env := mustSign(t, signer, idT0, "nonce-valid", []byte("depth=8.0mm"))
@@ -28,7 +25,6 @@ func TestSecurity_ValidSignatureAccepted(t *testing.T) {
 		t.Fatalf("message payload = %q, want %q", msg.Payload, env.Payload)
 	}
 
-	// Verify returns a copy of the payload.
 	env.Payload[0] = 'X'
 	if msg.Payload[0] == 'X' {
 		t.Fatal("mutating the envelope payload after Verify changed the returned message")
@@ -103,8 +99,6 @@ func TestSecurity_ModifiedMetadataRejected(t *testing.T) {
 		})
 	}
 
-	// Changing the device id makes the verifier use a different enrolled key,
-	// so the original signature cannot verify.
 	other, err := GenerateKeyPair("device-2")
 	if err != nil {
 		t.Fatalf("GenerateKeyPair device-2: %v", err)
@@ -173,7 +167,7 @@ func TestSecurity_UnknownDeviceRejected(t *testing.T) {
 func TestSecurity_RevokedCheckPrecedesSignature(t *testing.T) {
 	reg, kp, signer, v := newTestSetup(t)
 	env := mustSign(t, signer, idT0, "nonce-1", []byte("payload"))
-	env.Payload[0] ^= 0xff // invalidate the signature
+	env.Payload[0] ^= 0xff
 	if err := reg.Revoke(kp.DeviceID()); err != nil {
 		t.Fatalf("Revoke: %v", err)
 	}

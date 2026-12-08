@@ -50,7 +50,6 @@ STATES = (ACCEPT, PROVISIONAL_ESCROW, QUARANTINE)
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 _NS = 1_000_000_000
 
-
 def to_ns(value: datetime) -> int:
     """Convert a timezone-aware datetime to integer nanoseconds since epoch.
 
@@ -67,12 +66,10 @@ def to_ns(value: datetime) -> int:
         + delta.microseconds * 1_000
     )
 
-
 def from_ns(value: int) -> datetime:
     """Inverse of :func:`to_ns`, rounded to the nearest microsecond."""
 
     return _EPOCH + timedelta(microseconds=value // 1_000)
-
 
 def _is_zero_timestamp(value: datetime | None) -> bool:
     if value is None:
@@ -87,10 +84,8 @@ def _is_zero_timestamp(value: datetime | None) -> bool:
         and value.microsecond == 0
     )
 
-
 def _finite(value: float) -> bool:
     return math.isfinite(value)
-
 
 @dataclass(frozen=True)
 class Config:
@@ -147,9 +142,7 @@ class Config:
         if self.neighbor_min_devices < 1:
             raise ValueError("config neighbor_min_devices must be >= 1")
 
-
 DEFAULT_CONFIG = Config()
-
 
 @dataclass(frozen=True)
 class Reading:
@@ -165,7 +158,6 @@ class Reading:
     radar_mm: float
     cell_id: str
 
-
 @dataclass(frozen=True)
 class Decision:
     """Result of :meth:`ThreeStateVerifier.evaluate`."""
@@ -179,7 +171,6 @@ class Decision:
     peer_mad_mm: float = 0.0
     z_score: float = 0.0
 
-
 @dataclass(frozen=True)
 class Resolution:
     """Final outcome of one escrow, returned once by ``resolve_escrows``."""
@@ -191,13 +182,11 @@ class Resolution:
     state: str
     reason: str
 
-
 @dataclass
 class _Observation:
     device: str
     ts_ns: int
     depth_mm: float
-
 
 @dataclass
 class _Escrow:
@@ -205,13 +194,11 @@ class _Escrow:
     ts_ns: int
     radar_ok: bool = False
 
-
 @dataclass
 class _Cell:
     cell_id: str
     observations: list[_Observation] = field(default_factory=list)
     escrows: list[_Escrow] = field(default_factory=list)
-
 
 def median_sorted(values: Sequence[float]) -> float:
     """Median of a sorted, non-empty sequence (mean of middle pair if even)."""
@@ -220,7 +207,6 @@ def median_sorted(values: Sequence[float]) -> float:
     if n % 2 == 1:
         return values[n // 2]
     return values[n // 2 - 1] / 2.0 + values[n // 2] / 2.0
-
 
 def peer_stats(values: Sequence[float]) -> tuple[float, float, float]:
     """Median, MAD and spread of a non-empty sequence; does not mutate input."""
@@ -231,10 +217,8 @@ def peer_stats(values: Sequence[float]) -> tuple[float, float, float]:
     mad = median_sorted(deviations)
     return median, mad, ordered[-1] - ordered[0]
 
-
 def _invalid(reason: str = REASON_INVALID_INPUT) -> Decision:
     return Decision(state=QUARANTINE, reason=reason)
-
 
 def _valid_reading(reading: Reading) -> bool:
     if not reading.device_id or not reading.cell_id:
@@ -254,7 +238,6 @@ def _valid_reading(reading: Reading) -> bool:
     if not _finite(reading.radar_mm) or reading.radar_mm < 0:
         return False
     return True
-
 
 class ThreeStateVerifier:
     """In-memory, single-threaded mirror of the Go verifier.
@@ -533,10 +516,6 @@ class ThreeStateVerifier:
             )
         )
         return resolved
-
-    # ------------------------------------------------------------------
-    # Convenience helpers used by the experiment drivers
-    # ------------------------------------------------------------------
 
     def cell_ids(self) -> list[str]:
         return sorted(self._cells)

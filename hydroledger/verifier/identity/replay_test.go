@@ -38,15 +38,12 @@ func TestReplay_RetentionBoundary(t *testing.T) {
 		t.Fatalf("first Verify: %v", err)
 	}
 
-	// At exactly the retention boundary the nonce is still remembered.
 	atBoundary := idT0.Add(retention)
 	second := mustSign(t, signer, atBoundary, "reused-nonce", []byte("second"))
 	if _, err := v.Verify(second, atBoundary); !errors.Is(err, ErrNonceReused) {
 		t.Fatalf("Verify at retention boundary error = %v, want %v", err, ErrNonceReused)
 	}
 
-	// One nanosecond later the old entry is pruned. The old envelope is now
-	// outside the timestamp window, so allowing the nonce again is safe.
 	afterBoundary := atBoundary.Add(time.Nanosecond)
 	third := mustSign(t, signer, afterBoundary, "reused-nonce", []byte("third"))
 	if _, err := v.Verify(third, afterBoundary); err != nil {

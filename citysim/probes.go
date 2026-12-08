@@ -10,8 +10,6 @@ import (
 	"hydroledger-prototype/service"
 )
 
-// Probe is a scripted API-level request: an attack on the identity layer or a
-// malformed/impossible report. Expected outcomes are the documented ones.
 type Probe struct {
 	At   time.Duration
 	Kind string
@@ -22,7 +20,7 @@ type probeSpec struct {
 	What         string
 	ExpectStatus int
 	ExpectReason string
-	ContentOK    bool // a system that only judges the numbers would accept it
+	ContentOK    bool
 }
 
 var probeSpecs = map[string]probeSpec{

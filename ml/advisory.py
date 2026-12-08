@@ -13,7 +13,6 @@ from typing import List, Dict, Any
 FEATURE_VERSION = "feat-v1.0"
 DISCLAIMER = "Advisory ML signal only; does not replace deterministic physical verification or auto-approve credits."
 
-
 @dataclass
 class AdvisoryResult:
     model_name: str
@@ -28,7 +27,6 @@ class AdvisoryResult:
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
-
 
 def detect_multivariate_anomaly(
     history: List[List[float]],
@@ -65,7 +63,6 @@ def detect_multivariate_anomaly(
         explanation=f"Max robust z-score {max_z:.2f} on feature[{worst_idx}] (threshold {z_threshold}).",
     )
 
-
 def forecast_demand(
     daily_series: List[float],
     occupancy: int = 0,
@@ -91,7 +88,6 @@ def forecast_demand(
         explanation=f"7-day trailing mean {mean_d:.1f} L/day projected over {horizon_days} day(s).",
     )
 
-
 def detect_sensor_drift(residuals: List[float], slope_threshold: float = 0.05) -> AdvisoryResult:
     """Model C: Linear trend slope over calibration residuals."""
     n = len(residuals)
@@ -113,7 +109,6 @@ def detect_sensor_drift(residuals: List[float], slope_threshold: float = 0.05) -
         confidence=round(min(1.0, n / 12.0), 4),
         explanation=f"Residual trend slope {slope:.4f} (threshold {slope_threshold}).",
     )
-
 
 def assess_leakage_risk(unexplained_diffs_l: List[float], threshold_l: float = 300.0) -> AdvisoryResult:
     """Model D: Persistent positive unexplained residual advisory (never auto-labels leakage)."""

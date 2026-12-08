@@ -1,5 +1,3 @@
-// Package cityintel aggregates building-level verified water accounts and
-// sensor health into privacy-safe H3 geographical summaries.
 package cityintel
 
 import (
@@ -15,60 +13,60 @@ import (
 )
 
 type BuildingContribution struct {
-	Building        buildings.Building
-	Account         *accounting.WaterAccount
-	TotalStorageL   float64
-	TotalCapacityL  float64
-	HealthyDevices  int
-	TotalDevices    int
-	ExpectedRWHL    float64
-	IsReporting     bool
+	Building       buildings.Building
+	Account        *accounting.WaterAccount
+	TotalStorageL  float64
+	TotalCapacityL float64
+	HealthyDevices int
+	TotalDevices   int
+	ExpectedRWHL   float64
+	IsReporting    bool
 }
 
 type H3CellAggregate struct {
-	H3Index              string    `json:"h3_index"`
-	Resolution           int       `json:"resolution"`
-	PeriodStart          time.Time `json:"period_start"`
-	PeriodEnd            time.Time `json:"period_end"`
-	RegisteredBuildings  int       `json:"registered_buildings"`
-	ReportingBuildings   int       `json:"reporting_buildings"`
-	DataCompleteness     float64   `json:"data_completeness"`
-	MunicipalLitres      float64   `json:"municipal_litres"`
-	BorewellLitres       float64   `json:"borewell_litres"`
-	TankerLitres         float64   `json:"tanker_litres"`
-	RainwaterLitres      float64   `json:"rainwater_litres"`
-	TotalInflowLitres    float64   `json:"total_inflow_litres"`
-	MunicipalShare       float64   `json:"municipal_share"`
-	BorewellShare        float64   `json:"borewell_share"`
-	TankerShare          float64   `json:"tanker_share"`
-	RainwaterShare       float64   `json:"rainwater_share"`
-	ConsumptionLitres    float64   `json:"consumption_litres"`
-	UnexplainedDiffL     float64   `json:"unexplained_diff_litres"`
-	StorageRiskScore     float64   `json:"storage_risk_score"`
-	RWHPerformanceRatio  float64   `json:"rwh_performance_ratio"`
-	HealthyDevices       int       `json:"healthy_devices"`
-	TotalDevices         int       `json:"total_devices"`
-	CoverageLimitation   string    `json:"coverage_limitation"`
+	H3Index             string    `json:"h3_index"`
+	Resolution          int       `json:"resolution"`
+	PeriodStart         time.Time `json:"period_start"`
+	PeriodEnd           time.Time `json:"period_end"`
+	RegisteredBuildings int       `json:"registered_buildings"`
+	ReportingBuildings  int       `json:"reporting_buildings"`
+	DataCompleteness    float64   `json:"data_completeness"`
+	MunicipalLitres     float64   `json:"municipal_litres"`
+	BorewellLitres      float64   `json:"borewell_litres"`
+	TankerLitres        float64   `json:"tanker_litres"`
+	RainwaterLitres     float64   `json:"rainwater_litres"`
+	TotalInflowLitres   float64   `json:"total_inflow_litres"`
+	MunicipalShare      float64   `json:"municipal_share"`
+	BorewellShare       float64   `json:"borewell_share"`
+	TankerShare         float64   `json:"tanker_share"`
+	RainwaterShare      float64   `json:"rainwater_share"`
+	ConsumptionLitres   float64   `json:"consumption_litres"`
+	UnexplainedDiffL    float64   `json:"unexplained_diff_litres"`
+	StorageRiskScore    float64   `json:"storage_risk_score"`
+	RWHPerformanceRatio float64   `json:"rwh_performance_ratio"`
+	HealthyDevices      int       `json:"healthy_devices"`
+	TotalDevices        int       `json:"total_devices"`
+	CoverageLimitation  string    `json:"coverage_limitation"`
 }
 
 type CityOverview struct {
-	PeriodStart          time.Time         `json:"period_start"`
-	PeriodEnd            time.Time         `json:"period_end"`
-	RegisteredBuildings  int               `json:"registered_buildings"`
-	ReportingBuildings   int               `json:"reporting_buildings"`
-	DataCompleteness     float64           `json:"data_completeness"`
-	MunicipalLitres      float64           `json:"municipal_litres"`
-	BorewellLitres       float64           `json:"borewell_litres"`
-	TankerLitres         float64           `json:"tanker_litres"`
-	RainwaterLitres      float64           `json:"rainwater_litres"`
-	TotalInflowLitres    float64           `json:"total_inflow_litres"`
-	ConsumptionLitres    float64           `json:"consumption_litres"`
-	AggregateStorageL    float64           `json:"aggregate_storage_litres"`
-	BuildingsReviewReq   int               `json:"buildings_requiring_review"`
-	ActiveDevices        int               `json:"active_devices"`
-	HealthyDevices       int               `json:"healthy_devices"`
-	CoverageLimitation   string            `json:"coverage_limitation"`
-	Cells                []H3CellAggregate `json:"cells"`
+	PeriodStart         time.Time         `json:"period_start"`
+	PeriodEnd           time.Time         `json:"period_end"`
+	RegisteredBuildings int               `json:"registered_buildings"`
+	ReportingBuildings  int               `json:"reporting_buildings"`
+	DataCompleteness    float64           `json:"data_completeness"`
+	MunicipalLitres     float64           `json:"municipal_litres"`
+	BorewellLitres      float64           `json:"borewell_litres"`
+	TankerLitres        float64           `json:"tanker_litres"`
+	RainwaterLitres     float64           `json:"rainwater_litres"`
+	TotalInflowLitres   float64           `json:"total_inflow_litres"`
+	ConsumptionLitres   float64           `json:"consumption_litres"`
+	AggregateStorageL   float64           `json:"aggregate_storage_litres"`
+	BuildingsReviewReq  int               `json:"buildings_requiring_review"`
+	ActiveDevices       int               `json:"active_devices"`
+	HealthyDevices      int               `json:"healthy_devices"`
+	CoverageLimitation  string            `json:"coverage_limitation"`
+	Cells               []H3CellAggregate `json:"cells"`
 }
 
 func AggregateByH3(items []BuildingContribution, resolution int, periodStart, periodEnd time.Time) CityOverview {

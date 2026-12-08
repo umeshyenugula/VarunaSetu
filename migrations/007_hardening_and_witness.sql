@@ -1,6 +1,3 @@
--- Phase 12 Hardening: Independent rainfall stations/observations, device reputation,
--- water quality evidence, external witness checkpoints, and credit disputes.
-
 CREATE TABLE IF NOT EXISTS rain_gauge_stations (
     id text PRIMARY KEY,
     name text NOT NULL,

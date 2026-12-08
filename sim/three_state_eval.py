@@ -32,14 +32,12 @@ from typing import Iterable, Sequence
 try:
     from . import three_state as ts
 except ImportError:
-    import three_state as ts  # type: ignore[no-redef]
+    import three_state as ts
 
 BASE = datetime(2025, 7, 1, tzinfo=timezone.utc)
 SEEDS = (1, 2, 3, 4, 5)
 EVENTS_PER_SEED = 20_000
 
-# Scenario design is intentionally small and explicit. These are synthetic
-# policy-evaluation scenarios, not field distributions.
 SCENARIOS = (
     {
         "key": "honest_rain_agree",
@@ -85,7 +83,6 @@ ESCROW_TREATMENTS = (
     ("resolved", "Evaluate by resolved escrow outcome when available: ESCROW_CORROBORATED->accepted, ESCROW_EXPIRED_UNCORROBORATED->rejected. Unresolved at horizon counted per --unresolved policy."),
 )
 
-
 @dataclass
 class Counts:
     tn: int = 0
@@ -127,17 +124,14 @@ class Counts:
             "escrow_rate": escrow_rate,
         }
 
-
 def _fmt(v: float) -> str:
     return f"{v:.6f}"
-
 
 def _mean_std(values: Sequence[float]) -> tuple[float, float]:
     if not values:
         return 0.0, 0.0
     m = statistics.fmean(values)
     return m, (statistics.stdev(values) if len(values) > 1 else 0.0)
-
 
 def _reading(
     device: str,
@@ -161,30 +155,23 @@ def _reading(
         cell_id=cell,
     )
 
-
 @dataclass
 class EvalEvent:
     reading: ts.Reading
     fraudulent: bool
     sweep_after: datetime | None = None
 
-
 _SCENARIO_INDEX = {sc["key"]: i for i, sc in enumerate(SCENARIOS)}
 
-
 def _generate_scenario(key: str, seed: int, n: int) -> tuple[list[EvalEvent], dict[str, list[str]]]:
-    # Stable seed derivation (never Python's randomized hash()).
     rng = random.Random(seed * 10_000 + _SCENARIO_INDEX[key] * 1_000 + 17)
     events: list[EvalEvent] = []
     neighbors: dict[str, list[str]] = {}
 
     def t(i: int) -> datetime:
-        # Spread events over time to avoid peer-window collapse; keep < TTL unless intended.
         return BASE + timedelta(seconds=i * 30)
 
     if key == "honest_rain_agree":
-        # Build coherent peer context: for each "round", 4 peers report similar rain,
-        # then a 5th target reports similar rain under rainy radar -> ACCEPT/AGREE.
         rounds = max(1, n // 5)
         for i in range(rounds):
             base_t = t(i)
@@ -197,9 +184,6 @@ def _generate_scenario(key: str, seed: int, n: int) -> tuple[list[EvalEvent], di
             events.append(EvalEvent(_reading(f"ha{i}-t", cell, base_t + timedelta(seconds=5), target_depth, 10.0), False))
 
     elif key == "radar_conflict_then_corroborated":
-        # Create isolated escrow cases with corroborating radar before expiry.
-        # In this scenario the claim is treated as honest/contextual (fraud_fraction 0)
-        # and resolves to corroborated acceptance.
         for i in range(max(1, n // 20)):
             base = BASE + timedelta(seconds=i * 1200)
             cell = f"r{i % 6}"
@@ -229,7 +213,6 @@ def _generate_scenario(key: str, seed: int, n: int) -> tuple[list[EvalEvent], di
                                     sweep_after=target_t + timedelta(seconds=120)))
 
     elif key == "radar_conflict_expires":
-        # Fabricated coherent claims under dry radar, never corroborated.
         for i in range(max(1, n // 20)):
             base = BASE + timedelta(seconds=i * 1200)
             cell = f"e{i % 6}"
@@ -240,7 +223,6 @@ def _generate_scenario(key: str, seed: int, n: int) -> tuple[list[EvalEvent], di
                                     sweep_after=target_t + timedelta(seconds=901)))
 
     elif key == "mixed_fraud_and_honest":
-        # Build honest peer context per cell, then inject fraud spikes.
         for i in range(max(1, n // 6)):
             base_t = t(i)
             cell = f"m{i % 10}"
@@ -260,7 +242,6 @@ def _generate_scenario(key: str, seed: int, n: int) -> tuple[list[EvalEvent], di
     events.sort(key=lambda e: (e.reading.timestamp, e.reading.cell_id, e.reading.device_id))
     return events, neighbors
 
-
 def _accepted_for_treatment(
     state: str,
     treatment: str,
@@ -278,7 +259,6 @@ def _accepted_for_treatment(
             return True
         if state == ts.QUARANTINE:
             return False
-        # escrow
         if resolution_state == ts.ACCEPT:
             return True
         if resolution_state == ts.QUARANTINE:
@@ -290,15 +270,13 @@ def _accepted_for_treatment(
         return None
     raise ValueError(treatment)
 
-
 def evaluate(events: Sequence[EvalEvent], neighbors: dict[str, list[str]], *, unresolved_policy: str = "rejected") -> dict[str, Counts]:
     verifier = ts.ThreeStateVerifier()
     for cell, nbs in neighbors.items():
         verifier.set_neighbors(cell, nbs)
 
-    # Track each reading's initial state and final resolution for resolved treatment.
-    initial: list[tuple[bool, str, str, str, datetime]] = []  # fraud, state, device, cell, ts
-    resolved_map: dict[tuple[str, str, int], str] = {}  # (cell, device, ts_ns) -> state
+    initial: list[tuple[bool, str, str, str, datetime]] = []
+    resolved_map: dict[tuple[str, str, int], str] = {}
 
     def sweep(now: datetime) -> None:
         for r in verifier.resolve_escrows(now):
@@ -310,7 +288,6 @@ def evaluate(events: Sequence[EvalEvent], neighbors: dict[str, list[str]], *, un
         if ev.sweep_after is not None:
             sweep(ev.sweep_after)
 
-    # Final sweep at horizon.
     if events:
         sweep(max(e.reading.timestamp for e in events) + timedelta(seconds=3600))
 
@@ -328,7 +305,6 @@ def evaluate(events: Sequence[EvalEvent], neighbors: dict[str, list[str]], *, un
                 else:
                     counts[treatment].escrow_unresolved += 1
     return counts
-
 
 def run(output_dir: Path, events_per_seed: int = EVENTS_PER_SEED, seeds: Sequence[int] = SEEDS) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -374,7 +350,6 @@ def run(output_dir: Path, events_per_seed: int = EVENTS_PER_SEED, seeds: Sequenc
         w.writeheader()
         w.writerows(rows)
 
-    # Confusion matrix summary (resolved treatment, primary).
     primary = [r for r in rows if r["escrow_treatment"] == "resolved"]
     cm_path = output_dir / "three_state_confusion.csv"
     with cm_path.open("w", newline="", encoding="utf-8") as f:
@@ -394,7 +369,6 @@ def run(output_dir: Path, events_per_seed: int = EVENTS_PER_SEED, seeds: Sequenc
     (output_dir / "THREE_STATE_EVAL.md").write_text(md, encoding="utf-8", newline="\n")
     print(f"wrote {csv_path}")
     print(f"wrote {cm_path}")
-
 
 def _report(rows: list[dict[str, Any]]) -> str:
     lines = [
@@ -461,7 +435,6 @@ def _report(rows: list[dict[str, Any]]) -> str:
     ]
     return "\n".join(lines) + "\n"
 
-
 def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Three-state policy evaluation.")
     p.add_argument("--output-dir", default="docs/results/phase2/three_state")
@@ -471,7 +444,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     seeds = tuple(int(s.strip()) for s in args.seeds.split(",") if s.strip())
     run(Path(args.output_dir), events_per_seed=args.events, seeds=seeds)
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

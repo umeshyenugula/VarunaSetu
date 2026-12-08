@@ -16,7 +16,6 @@ import unittest
 from sim import ablation_experiment as ae
 from sim import config
 
-
 def event(
     r_obs: float,
     radar_mm: float = 100.0,
@@ -42,7 +41,6 @@ def event(
         stored_litres=stored_litres,
         fraudulent=fraudulent,
     )
-
 
 class TestConfigContract(unittest.TestCase):
     def test_phase_0b_size(self) -> None:
@@ -86,7 +84,6 @@ class TestConfigContract(unittest.TestCase):
         for scenario in config.SCENARIOS:
             self.assertGreaterEqual(scenario.fraud_fraction, 0.0)
             self.assertLessEqual(scenario.fraud_fraction, 1.0)
-
 
 class TestGeneration(unittest.TestCase):
     def test_deterministic_for_same_seed(self) -> None:
@@ -146,7 +143,6 @@ class TestGeneration(unittest.TestCase):
         with self.assertRaises(ValueError):
             ae.generate_events(config.SCENARIOS[0], 1, 0)
 
-
 class TestMetrics(unittest.TestCase):
     def test_confusion_metrics(self) -> None:
         metrics = ae.metrics_from_confusion(
@@ -190,17 +186,14 @@ class TestMetrics(unittest.TestCase):
         self.assertEqual(total.positives, 77)
         self.assertEqual(total.negatives, 33)
 
-
 class TestMethods(unittest.TestCase):
     def test_static_threshold(self) -> None:
         self.assertFalse(ae.classify(10.0, 100.0, []).static)
         self.assertTrue(ae.classify(10.001, 100.0, []).static)
 
     def test_physics_boundary(self) -> None:
-        # radar 0 -> R_max = 2.0 exactly.
         self.assertFalse(ae.classify(2.0, 0.0, []).physics)
         self.assertTrue(ae.classify(2.000001, 0.0, []).physics)
-        # alpha * radar + beta
         self.assertFalse(ae.classify(7.75, 5.0, []).physics)
         self.assertTrue(ae.classify(7.750001, 5.0, []).physics)
 
@@ -215,7 +208,6 @@ class TestMethods(unittest.TestCase):
         self.assertFalse(ae.classify(1.0, 100.0, peers).peer)
 
     def test_peer_positive_outlier_and_z_boundary(self) -> None:
-        # Peers at 0 give M=0, MAD=0, so Z = 0.6745 * claim / 0.15.
         edge = config.OUTLIER_Z * (config.MAD_FLOOR_MM) / config.Z_SCALE
         peers = [0.0, 0.0, 0.0, 0.0]
         self.assertFalse(ae.classify(edge - 0.001, 100.0, peers).peer)
@@ -224,8 +216,8 @@ class TestMethods(unittest.TestCase):
     def test_hybrid_escrow_conflict_is_rejected(self) -> None:
         peers = [8.0, 8.25, 7.75, 8.0]
         decision = ae.classify(8.0, 0.0, peers)
-        self.assertFalse(decision.peer)  # not an outlier relative to peers
-        self.assertTrue(decision.hybrid)  # dry radar + rainy coherent peers
+        self.assertFalse(decision.peer)
+        self.assertTrue(decision.hybrid)
 
     def test_hybrid_insufficient_peers_uses_radar_bound(self) -> None:
         self.assertFalse(ae.classify(2.0, 0.0, []).hybrid)
@@ -233,16 +225,12 @@ class TestMethods(unittest.TestCase):
 
     def test_hybrid_uses_radar_bound_when_peers_are_coherent(self) -> None:
         peers = [8.0, 8.25, 7.75, 8.0]
-        # Radar wet enough that the conflict rule does not fire; the claim is
-        # above R_max = 1.15*3 + 2 = 5.45.
         decision = ae.classify(8.0, 3.0, peers)
         self.assertFalse(decision.peer)
         self.assertTrue(decision.physics)
         self.assertTrue(decision.hybrid)
 
     def test_known_peer_majority_limitation(self) -> None:
-        # 6 compromised devices report 9 mm while 4 honest devices report
-        # 0.1 mm. Peer-only accepts the coherent majority's fabrication.
         events = []
         for device in range(10):
             fraudulent = device < 6
@@ -251,13 +239,8 @@ class TestMethods(unittest.TestCase):
         results = ae.evaluate_events(events)
         self.assertEqual(results["peer"].tp, 0)
         self.assertEqual(results["peer"].fn, 6)
-        # The radar bound still rejects the six over-claims in hybrid, but the
-        # first honest reading after the compromised majority is also held as
-        # a dry-radar/rainy-peer conflict. That single false positive is the
-        # documented escrow-majority limitation, not a test error.
         self.assertEqual(results["hybrid"].tp, 6)
         self.assertEqual(results["hybrid"].fp, 1)
-
 
 class TestExperimentAndOutputs(unittest.TestCase):
     def test_scenario_subset(self) -> None:
@@ -360,7 +343,6 @@ class TestExperimentAndOutputs(unittest.TestCase):
             ae._parse_seeds("")
         with self.assertRaises(argparse.ArgumentTypeError):
             ae._parse_seeds("1,nope")
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,8 +9,19 @@ vi.mock('react-leaflet', () => ({
   TileLayer: () => <div data-testid="tile" />,
   Polygon: ({ children }: { children?: React.ReactNode }) => <div data-testid="polygon">{children}</div>,
   Popup: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  useMap: () => ({ fitBounds: () => undefined }),
 }));
-vi.mock('h3-js', () => ({ cellToBoundary: () => [[17.385, 78.4867], [17.386, 78.487], [17.385, 78.488]] }));
+vi.mock('h3-js', () => ({
+  cellToBoundary: () => [[17.385, 78.4867], [17.386, 78.487], [17.385, 78.488]],
+  latLngToCell: () => '8960a259ba7ffff',
+  cellToLatLng: () => [17.4435, 78.3772],
+  gridDisk: () => Array.from({ length: 19 }, (_, i) => `cell-${i}`),
+  gridDiskDistances: () => [
+    ['cell-0'],
+    Array.from({ length: 6 }, (_, i) => `cell-${i + 1}`),
+    Array.from({ length: 12 }, (_, i) => `cell-${i + 7}`),
+  ],
+}));
 vi.mock('./api/client');
 
 const mocked = vi.mocked({ getAnalytics, listCells, listEscrows, listLedger, listReadings });
@@ -32,8 +43,15 @@ beforeEach(() => {
 });
 
 describe('HydroLedger dashboard', () => {
-  it('opens on the story view', async () => {
+  it('opens on the landing page at the root hash, with the story one click away', async () => {
     window.location.hash = '';
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: /every drop/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /run the story simulation/i })).toHaveAttribute('href', '#/story');
+  });
+
+  it('still opens the story simulation directly', async () => {
+    window.location.hash = '#/story';
     render(<App />);
     expect(await screen.findByText('Run story')).toBeInTheDocument();
   });

@@ -1,16 +1,4 @@
 #!/usr/bin/env bash
-# Regenerate Phase 2 simulation, rainfall replay and evaluation results.
-#
-# Usage (from anywhere):
-#   bash sim/run_all.sh
-#
-# Environment overrides:
-#   PYTHON=python3.12 bash sim/run_all.sh
-#   OFFLINE=1 bash sim/run_all.sh          # use cached rainfall raw JSON only
-#   SKIP_ABLATION=1 bash sim/run_all.sh    # do not rerun full 7M-event ablation
-#   QUICK=1 bash sim/run_all.sh            # smaller local verification run
-#
-# The script runs offline unit tests first. It does not modify Go code.
 
 set -euo pipefail
 

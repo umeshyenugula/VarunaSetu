@@ -1,7 +1,3 @@
--- Phase 1: Organisations, RBAC memberships, extended building registry,
--- water sources, meters, calibrations, tanks, and source measurements.
--- Additive to 001_service.sql, 002_ledger.sql, and 003_audit_event_ref_idx.sql.
-
 CREATE TABLE IF NOT EXISTS organisations (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     name text NOT NULL,
@@ -32,7 +28,6 @@ CREATE TABLE IF NOT EXISTS memberships (
 CREATE INDEX IF NOT EXISTS memberships_org_idx ON memberships (organisation_id);
 CREATE INDEX IF NOT EXISTS memberships_apikey_idx ON memberships (api_key_hash) WHERE api_key_hash IS NOT NULL;
 
--- Extend existing building table additively so legacy queries and citysim continue working.
 ALTER TABLE building ADD COLUMN IF NOT EXISTS organisation_id uuid REFERENCES organisations(id);
 ALTER TABLE building ADD COLUMN IF NOT EXISTS name text NOT NULL DEFAULT '';
 ALTER TABLE building ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'other'

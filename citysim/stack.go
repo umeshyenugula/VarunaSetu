@@ -19,9 +19,6 @@ import (
 	"hydroledger-prototype/service"
 )
 
-// Stack is a complete, running VarunaSetu backend with a virtual clock: the
-// real service.Server (identity, verifier, repository, ledger) behind a real
-// HTTP listener, plus the virtual city that drives it.
 type Stack struct {
 	World  *World
 	Clock  *Clock
@@ -35,7 +32,6 @@ type Stack struct {
 	VCfg   verifier.Config
 }
 
-// ApplyMigrations runs every embedded migration (all are idempotent).
 func ApplyMigrations(ctx context.Context, db *sql.DB) error {
 	ents, err := migrations.FS.ReadDir(".")
 	if err != nil {
@@ -58,8 +54,6 @@ func ApplyMigrations(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-// StartStack opens the database, applies migrations, builds the world, and
-// starts the service listening on addr ("127.0.0.1:0" picks a free port).
 func StartStack(ctx context.Context, dbURL, addr string, wcfg WorldConfig, verbose bool) (*Stack, error) {
 	db, err := sql.Open("pgx", dbURL)
 	if err != nil {
@@ -115,7 +109,6 @@ func StartStack(ctx context.Context, dbURL, addr string, wcfg WorldConfig, verbo
 	return st, nil
 }
 
-// Close stops the listener and the database handle.
 func (s *Stack) Close() {
 	s.Server.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

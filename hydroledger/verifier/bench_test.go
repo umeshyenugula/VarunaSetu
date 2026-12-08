@@ -6,12 +6,6 @@ import (
 	"testing"
 )
 
-// benchFixture returns a verifier whose `cells` cells each hold `devices`
-// observations of 4 mm under a 5 mm radar, and one ready-made reading per
-// device. Re-evaluating those readings is the steady-state "agree -> ACCEPT"
-// path: every evaluation sees devices-1 eligible peers, replaces the device's
-// own observation in place, and creates no escrow, so state does not grow
-// during the benchmark.
 func benchFixture(b *testing.B, cells, devices int) (*Verifier, [][]Reading) {
 	b.Helper()
 	v := newVerifier(b)
@@ -47,11 +41,6 @@ func BenchmarkEvaluate(b *testing.B) {
 	}
 }
 
-// BenchmarkEvaluateParallel runs Evaluate from GOMAXPROCS goroutines (see
-// RunParallel). "same_cell" funnels every goroutine through one cell lock;
-// "many_cells" gives each goroutine its own cell. The numbers only say
-// something about scaling when the machine has more than one CPU; the
-// benchmark output records GOMAXPROCS in its name suffix.
 func BenchmarkEvaluateParallel(b *testing.B) {
 	const devices = 32
 	b.Run("same_cell", func(b *testing.B) {

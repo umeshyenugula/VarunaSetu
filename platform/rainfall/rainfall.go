@@ -1,6 +1,3 @@
-// Package rainfall provides server-controlled independent rainfall evidence
-// ingestion, reference rain-gauge station registration, staleness detection,
-// and strict separation between real, simulated, and unavailable observations.
 package rainfall
 
 import (
@@ -45,15 +42,15 @@ type ProviderHealth struct {
 }
 
 type RainGaugeStation struct {
-	ID              string    `json:"id"`
-	Name            string    `json:"name"`
-	H3Index         string    `json:"h3_index"`
-	Latitude        float64   `json:"latitude"`
-	Longitude       float64   `json:"longitude"`
-	CalibrationVer  string    `json:"calibration_version"`
-	UncertaintyMM   float64   `json:"uncertainty_mm"`
-	Health          string    `json:"health"`
-	RegisteredAt    time.Time `json:"registered_at"`
+	ID             string    `json:"id"`
+	Name           string    `json:"name"`
+	H3Index        string    `json:"h3_index"`
+	Latitude       float64   `json:"latitude"`
+	Longitude      float64   `json:"longitude"`
+	CalibrationVer string    `json:"calibration_version"`
+	UncertaintyMM  float64   `json:"uncertainty_mm"`
+	Health         string    `json:"health"`
+	RegisteredAt   time.Time `json:"registered_at"`
 }
 
 type Provider interface {
@@ -62,8 +59,6 @@ type Provider interface {
 	Health() ProviderHealth
 }
 
-// Service manages independent rainfall providers and reference stations.
-// It never silently falls back from a failed external provider to synthetic data.
 type Service struct {
 	mu           sync.RWMutex
 	providers    []Provider
@@ -117,8 +112,6 @@ func (s *Service) RecordStationObservation(obs Observation) error {
 	return nil
 }
 
-// ResolveEvidence queries configured independent providers or stored reference
-// station observations. Device-supplied radar is never accepted here.
 func (s *Service) ResolveEvidence(ctx context.Context, h3Index string, at time.Time) Observation {
 	s.mu.RLock()
 	var best *Observation

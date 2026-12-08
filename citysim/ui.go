@@ -13,7 +13,6 @@ import (
 //go:embed web/index.html
 var webFS embed.FS
 
-// UI is the live, judge-facing control surface mounted next to the real API.
 type UI struct {
 	st *Stack
 
@@ -33,7 +32,6 @@ type tamperInfo struct {
 	Original string `json:"original"`
 }
 
-// MountUI registers the /sim endpoints and the page on the stack's mux.
 func (st *Stack) MountUI() *UI {
 	u := &UI{st: st, subs: map[chan []byte]struct{}{}}
 	st.Runner.Emit = u.emit
@@ -67,7 +65,7 @@ func (u *UI) emit(e Event) {
 	for ch := range u.subs {
 		select {
 		case ch <- b:
-		default: // slow client: drop it rather than stall the simulation
+		default:
 			delete(u.subs, ch)
 			close(ch)
 		}
@@ -331,8 +329,6 @@ func (u *UI) ledgerVerify(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, u.st.Runner.verifyLedger(r.Context()))
 }
 
-// ledgerTamper rewrites one audit entry directly in the database, the way a
-// privileged insider could, so the demo can show the hash chain catching it.
 func (u *UI) ledgerTamper(w http.ResponseWriter, r *http.Request) {
 	u.mu.Lock()
 	defer u.mu.Unlock()

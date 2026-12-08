@@ -1,6 +1,3 @@
-// Package buildings implements the VarunaSetu Building Registry with
-// category validation, H3 spatial indexing, non-destructive archiving, and
-// privacy-safe public projections.
 package buildings
 
 import (
@@ -59,8 +56,6 @@ type Building struct {
 	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
-// PublicBuildingView redacts exact coordinates, street address, and occupancy
-// metadata so city-level or unauthorized viewers cannot inspect private details.
 type PublicBuildingView struct {
 	ID             string     `json:"id"`
 	ExternalID     string     `json:"external_id"`

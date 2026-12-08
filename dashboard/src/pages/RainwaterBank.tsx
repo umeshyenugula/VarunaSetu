@@ -2,6 +2,25 @@ import { useEffect, useState } from 'react';
 import { platformApi, type AllocPlan, type BankDemandRequest, type BankSurplusOffer } from '../api/platformClient';
 import { Banner, Button, Card, Empty, Metric, TableWrap } from '../ui';
 
+const QUALITY_TONE: Record<string, string> = { POTABLE: 'accept', NON_POTABLE: 'escrow', UNKNOWN: '', REJECTED: 'quarantine' };
+
+/** Supply vs demand as two square gauges on one scale, with litre values. */
+function SupplyDemand({ surplus, demand }: { surplus: number; demand: number }) {
+  const max = Math.max(surplus, demand, 1);
+  const row = (label: string, value: number, color: string) => (
+    <div className="meter" style={{ gridTemplateColumns: '120px 1fr' }}>
+      <b>{label} {value.toLocaleString()} L</b>
+      <div className="meter-bar"><i style={{ width: `${(value / max) * 100}%`, background: color }} /></div>
+    </div>
+  );
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      {row('Supply', surplus, 'var(--accent)')}
+      {row('Demand', demand, 'var(--escrow)')}
+    </div>
+  );
+}
+
 export default function RainwaterBank() {
   const [surplus, setSurplus] = useState<BankSurplusOffer[]>([]);
   const [demand, setDemand] = useState<BankDemandRequest[]>([]);
@@ -49,10 +68,20 @@ export default function RainwaterBank() {
         <strong>How Rainwater Bank Works:</strong> (1) Enroll buildings with sharing permissions &amp; safety reserves → (2) Discover eligible surplus only after reserving essential storage &amp; 24h demand → (3) Match surplus donors with deficit buildings → (4) Operator approves tanker/hydraulic plan → (5) Confirm delivery &amp; issue verified water credits.
       </Banner>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem' }}>
-        <Metric label="Eligible surplus offers" value={surplus.length} />
+        <Metric label="Eligible surplus offers" value={surplus.length} accent />
         <Metric label="Open demand requests" value={demand.length} />
         <Metric label="Matched volume (L)" value={Math.round(matchPlan?.total_allocated_litres ?? 0)} />
       </div>
+      {(surplus.length > 0 || demand.length > 0) && (
+        <Card title="Supply vs demand" note="Total eligible surplus against total requested litres, on one scale." flush>
+          <div className="card-body">
+            <SupplyDemand
+              surplus={surplus.reduce((s, o) => s + o.eligible_surplus_litres, 0)}
+              demand={demand.reduce((s, d) => s + d.requested_litres, 0)}
+            />
+          </div>
+        </Card>
+      )}
 
       <Card
         title="Supply-Demand Matching"
@@ -89,7 +118,7 @@ export default function RainwaterBank() {
         <Card title="Eligible Surplus Offers">
           {surplus.length === 0 ? <Empty>No surplus offers registered.</Empty> : (
             <TableWrap><table><thead><tr><th>Building</th><th>Ward</th><th>Surplus (L)</th><th>Quality</th><th>Status</th></tr></thead><tbody>
-              {surplus.map((s) => <tr key={s.id}><td><code>{s.building_id}</code></td><td>{s.ward_id || '—'}</td><td>{s.eligible_surplus_litres}</td><td>{s.water_quality_status}</td><td>{s.status}</td></tr>)}
+              {surplus.map((s) => <tr key={s.id}><td><code>{s.building_id}</code></td><td>{s.ward_id || '—'}</td><td>{s.eligible_surplus_litres}</td><td><span className={`badge ${QUALITY_TONE[s.water_quality_status] ?? ''}`}>{s.water_quality_status}</span></td><td>{s.status}</td></tr>)}
             </tbody></table></TableWrap>
           )}
         </Card>

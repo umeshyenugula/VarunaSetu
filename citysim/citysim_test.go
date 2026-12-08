@@ -55,14 +55,14 @@ func TestStormEnvelopeAndRadarFaults(t *testing.T) {
 	w, _ := NewWorld(WorldConfig{})
 	c := w.Cells[w.CenterCell]
 	wx := &Weather{
-		Storms: []Storm{stormAt("s", c, 48, min(10), min(100), 600)}, // 40-min ramps, plateau 50-60 min
+		Storms: []Storm{stormAt("s", c, 48, min(10), min(100), 600)},
 		Faults: []RadarFault{{Cells: cellSet(c.ID), From: 0, To: min(30), Mode: RadarDry}, {Cells: cellSet(c.ID), From: min(30), To: min(60), Mode: RadarScale, Factor: 2}},
 	}
 	if wx.Rate(c.X, c.Y, min(5)) != 0 || wx.Rate(c.X, c.Y, min(110)) != 0 {
 		t.Fatal("rain outside the storm window")
 	}
 	prev := 0.0
-	for m := 10; m <= 55; m += 5 { // raised-cosine ramp must be non-decreasing up to the plateau
+	for m := 10; m <= 55; m += 5 {
 		r := wx.Rate(c.X, c.Y, min(m))
 		if r < prev-1e-9 {
 			t.Fatalf("rate fell during ramp at %d min", m)
@@ -87,10 +87,10 @@ func TestStormEnvelopeAndRadarFaults(t *testing.T) {
 func TestBaselines(t *testing.T) {
 	bl := NewBaselines()
 	ts := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	for i := 0; i < 6; i++ { // six honest peers around 4 mm
+	for i := 0; i < 6; i++ {
 		bl.Judge("p"+string(rune('a'+i)), "cell", ts, 4+0.05*float64(i), 4)
 	}
-	v := bl.Judge("cheat", "cell", ts.Add(time.Minute), 9, 8) // radar over-reads: bound 11.2
+	v := bl.Judge("cheat", "cell", ts.Add(time.Minute), 9, 8)
 	if !v["STATIC_THRESHOLD"] || !v["RADAR_ONLY"] || v["PEER_ONLY"] {
 		t.Fatalf("expected static+radar accept and peer reject, got %v", v)
 	}
@@ -98,15 +98,12 @@ func TestBaselines(t *testing.T) {
 	if !v["STATIC_THRESHOLD"] || !v["RADAR_ONLY"] || !v["PEER_ONLY"] {
 		t.Fatalf("honest reading rejected: %v", v)
 	}
-	v = bl.Judge("far", "other", ts, 3, 0) // dry radar
+	v = bl.Judge("far", "other", ts, 3, 0)
 	if v["RADAR_ONLY"] || !v["PEER_ONLY"] {
 		t.Fatalf("radar-only must reject, peer-only has no peers: %v", v)
 	}
 }
 
-// TestScenariosAgainstService runs the demo catalogue against a real database
-// (HYDROLEDGER_TEST_DATABASE_URL) and requires every scenario's self-checks to
-// pass. Runs are non-destructive: each starts at a later virtual time.
 func TestScenariosAgainstService(t *testing.T) {
 	url := os.Getenv("HYDROLEDGER_TEST_DATABASE_URL")
 	if url == "" {

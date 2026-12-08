@@ -9,9 +9,6 @@ import (
 	"hydroledger-prototype/hydroledger/verifier"
 )
 
-// The reference coordinate is a rooftop location in Hyderabad. Expected H3
-// indexes were produced by the pinned H3 implementation and are pinned here so
-// a dependency or adapter change that moves a cell is visible.
 const (
 	refLat = 17.5449
 	refLng = 78.3864
@@ -32,8 +29,6 @@ var refNeighborsRes9 = []string{
 	"8960b194bbbffff",
 }
 
-// The adapter must be able to drive the real verifier without this package
-// importing it in non-test code.
 var _ NeighborSetter = (*verifier.Verifier)(nil)
 
 func TestDefaultConfig(t *testing.T) {
@@ -225,8 +220,7 @@ func TestInvalidCoordinates(t *testing.T) {
 }
 
 func TestCoordinateBoundariesAreValid(t *testing.T) {
-	// The endpoints are valid geographic coordinates. The H3 binding itself
-	// accepts them, and the adapter must not reject them.
+
 	for _, ll := range [][2]float64{
 		{-90, -180}, {-90, 180}, {90, -180}, {90, 180}, {0, 0},
 	} {

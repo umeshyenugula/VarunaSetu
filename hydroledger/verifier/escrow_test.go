@@ -12,20 +12,18 @@ import (
 
 func TestEscrow_Resolution(t *testing.T) {
 	const ttl = 15 * time.Minute
-	// later submits a reading whose only purpose is to carry a radar value. Its
-	// 30 mm claim is a positive outlier against the 8 mm peers, so it is
-	// quarantined rather than creating a second escrow when the radar is dry.
+
 	later := func(cell string, at time.Duration, radar float64) func(*Verifier) {
 		return func(v *Verifier) { v.Evaluate(rd("later", cell, t0.Add(at), 30, radar)) }
 	}
 	tests := []struct {
 		name       string
-		act        func(*Verifier) // runs after the escrow exists, before the sweep
+		act        func(*Verifier)
 		sweepAt    time.Time
-		wantState  State // empty: nothing may be resolved and the escrow stays pending
+		wantState  State
 		wantReason Reason
 	}{
-		// --- expiry ---
+
 		{name: "pending shortly before the TTL", sweepAt: t0.Add(ttl - time.Second)},
 		{name: "still pending at exactly the TTL", sweepAt: t0.Add(ttl)},
 		{name: "expires uncorroborated just after the TTL", sweepAt: t0.Add(ttl + 1),
@@ -33,7 +31,6 @@ func TestEscrow_Resolution(t *testing.T) {
 		{name: "expires uncorroborated long after the TTL", sweepAt: t0.Add(24 * time.Hour),
 			wantState: StateQuarantine, wantReason: ReasonEscrowExpired},
 
-		// --- later radar reading above 0.5 mm ---
 		{name: "later radar 3 mm confirms", act: later("A", 5*time.Minute, 3.0), sweepAt: t0.Add(5 * time.Minute),
 			wantState: StateAccept, wantReason: ReasonEscrowCorroborated},
 		{name: "later radar just above 0.5 mm confirms", act: later("A", 5*time.Minute, 0.5000001), sweepAt: t0.Add(5 * time.Minute),
@@ -103,10 +100,10 @@ func TestEscrow_Resolution(t *testing.T) {
 }
 
 func TestEscrow_RadarOnlyConfirmsOlderEscrows(t *testing.T) {
-	v := escrowScenario(t) // escrow #1 at t0
-	// A radar reading at t0+5m (quarantined itself, but its radar value counts).
+	v := escrowScenario(t)
+
 	v.Evaluate(rd("later", "A", t0.Add(5*time.Minute), 8, 3.0))
-	// Escrow #2 is created after that radar reading, so the reading is not "later" than it.
+
 	if got := v.Evaluate(rd("claimant2", "A", t0.Add(6*time.Minute), 8, 0)); got.State != StateProvisionalEscrow {
 		t.Fatalf("setup: second claim got %s/%s, want escrow", got.State, got.Reason)
 	}
@@ -123,14 +120,14 @@ func TestEscrow_NeighborCorroboration(t *testing.T) {
 	type nb struct {
 		id     string
 		depths []float64
-		age    time.Duration // observation time is t0-age; the sweep is at t0
+		age    time.Duration
 	}
 	tests := []struct {
 		name       string
 		mutate     func(*Config)
-		configured []string // SetNeighbors("A", ...); nil means never called
+		configured []string
 		cells      []nb
-		want       bool // corroborated?
+		want       bool
 	}{
 		{name: "two neighbors, 3 devices each, raining",
 			configured: []string{"B", "C"}, cells: []nb{{"B", []float64{8, 8, 8}, 0}, {"C", []float64{8, 8, 8}, 0}}, want: true},
@@ -160,7 +157,7 @@ func TestEscrow_NeighborCorroboration(t *testing.T) {
 		{name: "neighbors never configured",
 			cells: []nb{{"B", []float64{8, 8, 8}, 0}, {"C", []float64{8, 8, 8}, 0}}},
 		{name: "neighbor relation is directed",
-			cells: []nb{{"B", []float64{8, 8, 8}, 0}, {"C", []float64{8, 8, 8}, 0}}}, // B and C list A; A lists no one
+			cells: []nb{{"B", []float64{8, 8, 8}, 0}, {"C", []float64{8, 8, 8}, 0}}},
 		{name: "NeighborMinCells = 1 is honoured",
 			mutate:     func(c *Config) { c.NeighborMinCells = 1 },
 			configured: []string{"B"}, cells: []nb{{"B", []float64{8, 8, 8}, 0}}, want: true},
@@ -204,12 +201,11 @@ func TestEscrow_NeighborEvidenceMustBeRecentAtSweepTime(t *testing.T) {
 	seed(v, "B", "B", t0, 0, 8, 8, 8)
 	seed(v, "C", "C", t0, 0, 8, 8, 8)
 	v.SetNeighbors("A", []string{"B", "C"})
-	// 11 minutes later the neighbors' observations have aged out, and the
-	// escrow (age 11m < TTL) is still pending.
+
 	if got := v.ResolveEscrows(t0.Add(11 * time.Minute)); len(got) != 0 {
 		t.Fatalf("resolved %+v, want nothing", got)
 	}
-	// Fresh neighbor observations then corroborate it before the TTL ends.
+
 	seed(v, "B", "B2", t0.Add(12*time.Minute), 0, 8, 8, 8)
 	seed(v, "C", "C2", t0.Add(12*time.Minute), 0, 8, 8, 8)
 	got := v.ResolveEscrows(t0.Add(13 * time.Minute))
@@ -219,12 +215,10 @@ func TestEscrow_NeighborEvidenceMustBeRecentAtSweepTime(t *testing.T) {
 }
 
 func TestEscrow_SingleCellMajorityStaysProvisional(t *testing.T) {
-	// Six devices in cell A all report heavy rain under a dry radar. Devices 0-3
-	// have too few peers; devices 4 and 5 are escrowed. A majority inside one
-	// cell is not independent evidence, so nothing resolves until the TTL.
+
 	tests := []struct {
 		name  string
-		setup func(v *Verifier, at time.Time) // runs with neighbor observations stamped at `at`
+		setup func(v *Verifier, at time.Time)
 	}{
 		{"neighbors never configured", func(v *Verifier, at time.Time) {}},
 		{"neighbors configured but silent", func(v *Verifier, at time.Time) {
@@ -276,25 +270,10 @@ func TestEscrow_SingleCellMajorityStaysProvisional(t *testing.T) {
 	}
 }
 
-// TestKnown_CrossCellCollusionCorroborates documents a KNOWN LIMITATION; it
-// asserts the behaviour we do NOT want in a hardened system.
-//
-// Neighbor-cell corroboration counts any recent observation, whatever verdict
-// it received and however it was produced. Devices in two neighboring cells
-// that coordinate their reports (here: 3 devices per cell claiming 8 mm while
-// the radar is dry in every cell) therefore satisfy the "at least two neighbor
-// cells, 3+ devices, median >= 2.0 mm" rule, and a fabricated escrow is
-// ACCEPTED as ESCROW_CORROBORATED with no radar evidence at all.
-//
-// The verifier has no device identity, trust weighting or cross-cell
-// consistency check, so this is not mitigated; see HANDOFF.md (known
-// limitations). If this test starts failing because the escrow is no longer
-// corroborated, the limitation has been addressed: update this test and the
-// docs rather than deleting the documentation of the risk.
 func TestKnown_CrossCellCollusionCorroborates(t *testing.T) {
 	tests := []struct {
 		name          string
-		colludingIn   []string // neighbor cells whose devices fabricate 8 mm under dry radar
+		colludingIn   []string
 		wantCorrobor  bool
 		wantStillHeld bool
 	}{
@@ -305,9 +284,9 @@ func TestKnown_CrossCellCollusionCorroborates(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			v := escrowScenario(t) // radar is dry (0 mm) in cell A
+			v := escrowScenario(t)
 			for _, id := range tc.colludingIn {
-				seed(v, id, "sybil-"+id, t0, 0 /* radar dry here too */, 8, 8, 8)
+				seed(v, id, "sybil-"+id, t0, 0, 8, 8, 8)
 			}
 			v.SetNeighbors("A", []string{"B", "C"})
 
@@ -363,12 +342,9 @@ func TestSetNeighbors_Normalisation(t *testing.T) {
 	if ok {
 		t.Error("empty list should clear the entry")
 	}
-	v.SetNeighbors("", []string{"B"}) // ignored, must not panic
+	v.SetNeighbors("", []string{"B"})
 }
 
-// TestConcurrentUse is meant to run under -race. It also checks a bookkeeping
-// invariant: every escrow Evaluate creates is eventually returned by
-// ResolveEscrows exactly once.
 func TestConcurrentUse(t *testing.T) {
 	v := newVerifier(t)
 	const writers, perWriter, cells = 8, 300, 4

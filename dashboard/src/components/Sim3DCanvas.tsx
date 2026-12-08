@@ -15,6 +15,20 @@ interface Sim3DCanvasProps {
 interface Vec3 { x: number; y: number; z: number }
 interface Projected { x: number; y: number; depth: number }
 
+/* ── palette: minimal white instrument ─────────────────────────────
+   ink hairlines, white blocks, one electric water-blue accent. */
+const INK = '#0a0a0a';
+const ACCENT = '#0047e1';
+const PAL = {
+  buildingTop: '#ffffff', buildingLeft: '#e9e9e4', buildingRight: '#d8d8d2',
+  accentTop: '#3d74ff', accentLeft: '#0047e1', accentRight: '#0035ad',
+  washTop: 'rgba(0,71,225,0.16)', washLeft: 'rgba(0,71,225,0.10)', washRight: 'rgba(0,71,225,0.07)',
+  accept: { top: '#1fae6e', left: '#00733c', right: '#005a2f' },
+  escrow: { top: '#d8a03a', left: '#a26100', right: '#7d4a00' },
+  quarantine: { top: '#e05252', left: '#c92121', right: '#a01818' },
+  amber: { top: '#e8c542', left: '#a26100', right: '#7d4a00' },
+};
+
 function project(v: Vec3, yaw: number, pitch: number, zoom: number, cx: number, cy: number): Projected {
   const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
   const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
@@ -40,7 +54,7 @@ function drawBox(
   w: number, h: number, d: number,
   topCol: string, leftCol: string, rightCol: string,
   yaw: number, pitch: number, zoom: number, cx: number, cy: number,
-  stroke = 'rgba(15,23,42,0.22)',
+  stroke = 'rgba(10,10,10,0.45)',
 ) {
   const hw = w / 2, hd = d / 2;
   const corners: Vec3[] = [
@@ -92,6 +106,18 @@ export default function Sim3DCanvas({
     let t = 0;
     let curYaw = yaw;
 
+    const drawLabel = (text: string, x: number, y: number) => {
+      ctx!.font = '600 11px "JetBrains Mono", ui-monospace, monospace';
+      const w = ctx!.measureText(text).width;
+      ctx!.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx!.fillRect(x - 5, y - 11, w + 10, 16);
+      ctx!.strokeStyle = 'rgba(10,10,10,0.35)';
+      ctx!.lineWidth = 1;
+      ctx!.strokeRect(x - 5, y - 11, w + 10, 16);
+      ctx!.fillStyle = INK;
+      ctx!.fillText(text, x, y);
+    };
+
     const render = () => {
       t += 0.03;
       if (autoRotate && !dragRef.current.active) {
@@ -105,21 +131,23 @@ export default function Sim3DCanvas({
       const cx = W / 2;
       const cy = H * 0.56;
 
-      // Sky-to-slate backdrop
+      // Pure white backdrop with a faint sky wash at the horizon
+      ctx!.fillStyle = '#ffffff';
+      ctx!.fillRect(0, 0, W, H);
       const grad = ctx!.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, '#0b1526');
-      grad.addColorStop(1, '#16243d');
+      grad.addColorStop(0, 'rgba(0,71,225,0.035)');
+      grad.addColorStop(0.5, 'rgba(0,71,225,0)');
       ctx!.fillStyle = grad;
       ctx!.fillRect(0, 0, W, H);
 
       const faces: Face[] = [];
       const hitBoxes: Array<{ id: string; x: number; y: number; r: number }> = [];
 
-      // Ground grid plane
+      // Ground grid plane — ink hairlines on white
       for (let gx = -180; gx <= 180; gx += 60) {
         const a = project({ x: gx, y: 0, z: -180 }, curYaw, pitch, zoom, cx, cy);
         const b = project({ x: gx, y: 0, z: 180 }, curYaw, pitch, zoom, cx, cy);
-        ctx!.strokeStyle = 'rgba(148,163,184,0.12)';
+        ctx!.strokeStyle = gx === 0 ? 'rgba(0,71,225,0.25)' : 'rgba(10,10,10,0.10)';
         ctx!.lineWidth = 1;
         ctx!.beginPath();
         ctx!.moveTo(a.x, a.y);
@@ -129,7 +157,7 @@ export default function Sim3DCanvas({
       for (let gz = -180; gz <= 180; gz += 60) {
         const a = project({ x: -180, y: 0, z: gz }, curYaw, pitch, zoom, cx, cy);
         const b = project({ x: 180, y: 0, z: gz }, curYaw, pitch, zoom, cx, cy);
-        ctx!.strokeStyle = 'rgba(148,163,184,0.12)';
+        ctx!.strokeStyle = 'rgba(10,10,10,0.10)';
         ctx!.beginPath();
         ctx!.moveTo(a.x, a.y);
         ctx!.lineTo(b.x, b.y);
@@ -144,25 +172,25 @@ export default function Sim3DCanvas({
         const stor = selB?.storage_litres ?? 12000;
         const fillRatio = Math.max(0.05, Math.min(1, stor / Math.max(1, cap)));
 
-        // Main Building Block
-        drawBox(faces, 0, 0, 0, 96, 88, 76, '#e2e8f0', '#94a3b8', '#64748b', curYaw, pitch, zoom, cx, cy);
-        // Rooftop Rainwater Catchment Pad
-        drawBox(faces, 0, 88, 0, 88, 5, 68, '#38bdf8', '#0284c7', '#0369a1', curYaw, pitch, zoom, cx, cy);
-        // Overhead Tank on Roof
-        drawBox(faces, -22, 93, -12, 26, Math.max(4, 24 * fillRatio), 24, '#22d3ee', '#0891b2', '#0e7490', curYaw, pitch, zoom, cx, cy);
+        // Main Building Block — white block, ink edges
+        drawBox(faces, 0, 0, 0, 96, 88, 76, PAL.buildingTop, PAL.buildingLeft, PAL.buildingRight, curYaw, pitch, zoom, cx, cy);
+        // Rooftop Rainwater Catchment Pad — electric blue
+        drawBox(faces, 0, 88, 0, 88, 5, 68, PAL.accentTop, PAL.accentLeft, PAL.accentRight, curYaw, pitch, zoom, cx, cy);
+        // Overhead Tank on Roof — water level follows storage
+        drawBox(faces, -22, 93, -12, 26, Math.max(4, 24 * fillRatio), 24, '#5c8bff', ACCENT, '#0035ad', curYaw, pitch, zoom, cx, cy);
         // Underground Sump (front-right cutaway)
-        drawBox(faces, 82, 0, 26, 44, 34, 44, 'rgba(56,189,248,0.22)', 'rgba(30,41,59,0.55)', 'rgba(15,23,42,0.65)', curYaw, pitch, zoom, cx, cy);
-        drawBox(faces, 82, 1, 26, 40, Math.max(3, 30 * fillRatio), 40, '#0ea5e9', '#0284c7', '#0369a1', curYaw, pitch, zoom, cx, cy);
+        drawBox(faces, 82, 0, 26, 44, 34, 44, PAL.washTop, PAL.washLeft, PAL.washRight, curYaw, pitch, zoom, cx, cy, 'rgba(0,71,225,0.5)');
+        drawBox(faces, 82, 1, 26, 40, Math.max(3, 30 * fillRatio), 40, PAL.accentTop, PAL.accentLeft, PAL.accentRight, curYaw, pitch, zoom, cx, cy);
 
         // 4 Water Sources around the building
-        // 1. Municipal Inlet (left)
-        drawBox(faces, -95, 0, -25, 34, 24, 34, '#60a5fa', '#2563eb', '#1d4ed8', curYaw, pitch, zoom, cx, cy);
-        // 2. Borewell Pump (back-left)
-        drawBox(faces, -85, 0, 55, 28, 32, 28, '#818cf8', '#4f46e5', '#4338ca', curYaw, pitch, zoom, cx, cy);
-        // 3. Tanker Bay / Truck (front-left)
-        drawBox(faces, -35, 0, 96, 52, 22, 24, '#fbbf24', '#d97706', '#b45309', curYaw, pitch, zoom, cx, cy);
-        // 4. RWH Recharge Pit (back-right)
-        drawBox(faces, 88, 0, -56, 30, 14, 30, '#34d399', '#059669', '#047857', curYaw, pitch, zoom, cx, cy);
+        // 1. Municipal Inlet (left) — accent blue
+        drawBox(faces, -95, 0, -25, 34, 24, 34, PAL.accentTop, PAL.accentLeft, PAL.accentRight, curYaw, pitch, zoom, cx, cy);
+        // 2. Borewell Pump (back-left) — indigo
+        drawBox(faces, -85, 0, 55, 28, 32, 28, '#6d7fdb', '#3b47b8', '#2c3592', curYaw, pitch, zoom, cx, cy);
+        // 3. Tanker Bay / Truck (front-left) — amber
+        drawBox(faces, -35, 0, 96, 52, 22, 24, PAL.amber.top, PAL.amber.left, PAL.amber.right, curYaw, pitch, zoom, cx, cy);
+        // 4. RWH Recharge Pit (back-right) — green
+        drawBox(faces, 88, 0, -56, 30, 14, 30, PAL.accept.top, PAL.accept.left, PAL.accept.right, curYaw, pitch, zoom, cx, cy);
       } else if (mode === 'accounting') {
         // 3D Water Accounting Balance & WIS 7-Pillar Visualization for selected building
         const acc = (selB as { last_account?: {
@@ -171,14 +199,14 @@ export default function Sim3DCanvas({
           closing_storage_litres?: number; unexplained_diff_litres?: number;
         } })?.last_account;
         const bars: Array<{ x: number; z: number; val: number; top: string; left: string; right: string }> = [
-          { x: -120, z: -40, val: acc?.opening_storage_litres ?? 10000, top: '#94a3b8', left: '#64748b', right: '#475569' },
-          { x: -60, z: -40, val: (acc?.municipal_inflow_litres ?? 250) * 10, top: '#60a5fa', left: '#2563eb', right: '#1d4ed8' },
-          { x: 0, z: -40, val: (acc?.borewell_inflow_litres ?? 150) * 10, top: '#818cf8', left: '#4f46e5', right: '#4338ca' },
-          { x: 60, z: -40, val: (acc?.tanker_inflow_litres ?? 500) * 4, top: '#fbbf24', left: '#d97706', right: '#b45309' },
-          { x: 120, z: -40, val: (acc?.rainwater_inflow_litres ?? 1200) * 4, top: '#34d399', left: '#10b981', right: '#047857' },
-          { x: -60, z: 50, val: (acc?.consumption_litres ?? 400) * 10, top: '#f472b6', left: '#db2777', right: '#be185d' },
-          { x: 0, z: 50, val: acc?.closing_storage_litres ?? 11000, top: '#38bdf8', left: '#0284c7', right: '#0369a1' },
-          { x: 60, z: 50, val: Math.abs(acc?.unexplained_diff_litres ?? 0) * 10, top: '#f87171', left: '#dc2626', right: '#991b1b' },
+          { x: -120, z: -40, val: acc?.opening_storage_litres ?? 10000, top: '#e9e9e4', left: '#c9c9c2', right: '#b3b3ab' },
+          { x: -60, z: -40, val: (acc?.municipal_inflow_litres ?? 250) * 10, top: PAL.accentTop, left: PAL.accentLeft, right: PAL.accentRight },
+          { x: 0, z: -40, val: (acc?.borewell_inflow_litres ?? 150) * 10, top: '#6d7fdb', left: '#3b47b8', right: '#2c3592' },
+          { x: 60, z: -40, val: (acc?.tanker_inflow_litres ?? 500) * 4, top: PAL.amber.top, left: PAL.amber.left, right: PAL.amber.right },
+          { x: 120, z: -40, val: (acc?.rainwater_inflow_litres ?? 1200) * 4, top: PAL.accept.top, left: PAL.accept.left, right: PAL.accept.right },
+          { x: -60, z: 50, val: (acc?.consumption_litres ?? 400) * 10, top: '#e05252', left: '#c92121', right: '#a01818' },
+          { x: 0, z: 50, val: acc?.closing_storage_litres ?? 11000, top: '#5c8bff', left: ACCENT, right: '#0035ad' },
+          { x: 60, z: 50, val: Math.abs(acc?.unexplained_diff_litres ?? 0) * 10, top: '#e05252', left: '#c92121', right: '#a01818' },
         ];
         for (const b of bars) {
           const bh = Math.max(6, Math.min(115, (b.val / 20000) * 110));
@@ -193,13 +221,13 @@ export default function Sim3DCanvas({
           const bz = (Math.floor(i / 4) - 0.5) * 90 - 20;
           const wis = (b as { wis_score?: number })?.wis_score ?? 55;
           const bh = Math.max(12, (wis / 100) * 90);
-          drawBox(faces, bx, 0, bz, 34, bh, 34, '#34d399', '#10b981', '#047857', curYaw, pitch, zoom, cx, cy);
+          drawBox(faces, bx, 0, bz, 34, bh, 34, PAL.accept.top, PAL.accept.left, PAL.accept.right, curYaw, pitch, zoom, cx, cy);
         }
         // Chained Ledger Blocks along front axis
         const txBlocks = Math.min(6, Math.max(3, run?.step_count ?? 3));
         for (let k = 0; k < txBlocks; k++) {
           const lx = (k - (txBlocks - 1) / 2) * 56;
-          drawBox(faces, lx, 0, 115, 32, 22, 24, '#fde047', '#eab308', '#ca8a04', curYaw, pitch, zoom, cx, cy);
+          drawBox(faces, lx, 0, 115, 32, 22, 24, PAL.amber.top, PAL.amber.left, PAL.amber.right, curYaw, pitch, zoom, cx, cy);
         }
       } else {
         // City / Rainwater Trust / Allocation 3D Fleet
@@ -221,29 +249,29 @@ export default function Sim3DCanvas({
           const fillH = Math.max(4, h * (stor / Math.max(1, cap)));
           const dec = b ? latestDecision.get(b.id) : 'ACCEPT';
 
-          let topC = '#38bdf8', leftC = '#0284c7', rightC = '#0369a1';
+          let topC: string = PAL.accentTop, leftC: string = PAL.accentLeft, rightC: string = PAL.accentRight;
           if (mode === 'rainwater') {
             if (dec === 'QUARANTINE') {
-              topC = '#f87171'; leftC = '#dc2626'; rightC = '#991b1b';
+              topC = PAL.quarantine.top; leftC = PAL.quarantine.left; rightC = PAL.quarantine.right;
             } else if (dec === 'PROVISIONAL_ESCROW') {
-              topC = '#fbbf24'; leftC = '#d97706'; rightC = '#b45309';
+              topC = PAL.escrow.top; leftC = PAL.escrow.left; rightC = PAL.escrow.right;
             } else {
-              topC = '#34d399'; leftC = '#10b981'; rightC = '#047857';
+              topC = PAL.accept.top; leftC = PAL.accept.left; rightC = PAL.accept.right;
             }
           } else if (mode === 'allocation') {
             const ratio = stor / Math.max(1, cap);
             if (ratio >= 0.6) {
-              topC = '#34d399'; leftC = '#10b981'; rightC = '#047857'; // surplus donor
+              topC = PAL.accept.top; leftC = PAL.accept.left; rightC = PAL.accept.right; // surplus donor
             } else if (ratio <= 0.4) {
-              topC = '#f87171'; leftC = '#dc2626'; rightC = '#991b1b'; // deficit receiver
+              topC = PAL.quarantine.top; leftC = PAL.quarantine.left; rightC = PAL.quarantine.right; // deficit receiver
             } else {
-              topC = '#94a3b8'; leftC = '#64748b'; rightC = '#475569';
+              topC = '#e9e9e4'; leftC = '#c9c9c2'; rightC = '#b3b3ab';
             }
           } else if (b && b.id === selB?.id) {
-            topC = '#fde047'; leftC = '#eab308'; rightC = '#ca8a04';
+            topC = PAL.escrow.top; leftC = PAL.escrow.left; rightC = PAL.escrow.right;
           }
 
-          drawBox(faces, bx, 0, bz, 38, h, 38, 'rgba(226,232,240,0.22)', 'rgba(100,116,139,0.45)', 'rgba(71,85,105,0.55)', curYaw, pitch, zoom, cx, cy);
+          drawBox(faces, bx, 0, bz, 38, h, 38, 'rgba(10,10,10,0.05)', 'rgba(10,10,10,0.09)', 'rgba(10,10,10,0.13)', curYaw, pitch, zoom, cx, cy, 'rgba(10,10,10,0.38)');
           drawBox(faces, bx, 1, bz, 32, fillH, 32, topC, leftC, rightC, curYaw, pitch, zoom, cx, cy);
 
           const pTop = project({ x: bx, y: h + 8, z: bz }, curYaw, pitch, zoom, cx, cy);
@@ -286,10 +314,10 @@ export default function Sim3DCanvas({
             ctx!.fill();
           }
         };
-        flow({ x: -95, y: 18, z: -25 }, { x: 0, y: 18, z: 0 }, '#60a5fa', 0.9, municipalFactor > 0.05);
-        flow({ x: -85, y: 24, z: 55 }, { x: 0, y: 20, z: 0 }, '#818cf8', 0.7, true);
-        flow({ x: -35, y: 16, z: 96 }, { x: 82, y: 20, z: 26 }, '#fbbf24', 0.8, true);
-        flow({ x: 0, y: 90, z: 0 }, { x: 82, y: 26, z: 26 }, '#34d399', 1.1, rainfallMM > 0.5);
+        flow({ x: -95, y: 18, z: -25 }, { x: 0, y: 18, z: 0 }, ACCENT, 0.9, municipalFactor > 0.05);
+        flow({ x: -85, y: 24, z: 55 }, { x: 0, y: 20, z: 0 }, '#3b47b8', 0.7, true);
+        flow({ x: -35, y: 16, z: 96 }, { x: 82, y: 20, z: 26 }, '#a26100', 0.8, true);
+        flow({ x: 0, y: 90, z: 0 }, { x: 82, y: 26, z: 26 }, '#00733c', 1.1, rainfallMM > 0.5);
       } else if (mode === 'allocation') {
         // Animated 3D Tanker & Rainwater Bank transfer arcs between surplus and deficit buildings
         const bList = run?.buildings ?? [];
@@ -309,7 +337,7 @@ export default function Sim3DCanvas({
               y: from.y + Math.sin(u * Math.PI) * 42,
               z: from.z + (to.z - from.z) * u,
             }, curYaw, pitch, zoom, cx, cy);
-            ctx!.fillStyle = '#38bdf8';
+            ctx!.fillStyle = ACCENT;
             ctx!.beginPath();
             ctx!.arc(pt.x, pt.y, 4 * zoom, 0, Math.PI * 2);
             ctx!.fill();
@@ -321,18 +349,20 @@ export default function Sim3DCanvas({
         for (let k = 0; k < txBlocks - 1; k++) {
           const pA = project({ x: (k - (txBlocks - 1) / 2) * 56 + 16, y: 12, z: 115 }, curYaw, pitch, zoom, cx, cy);
           const pB = project({ x: (k + 1 - (txBlocks - 1) / 2) * 56 - 16, y: 12, z: 115 }, curYaw, pitch, zoom, cx, cy);
-          ctx!.strokeStyle = '#fde047';
+          ctx!.strokeStyle = '#a26100';
           ctx!.lineWidth = 2;
+          ctx!.setLineDash([5, 3]);
           ctx!.beginPath();
           ctx!.moveTo(pA.x, pA.y);
           ctx!.lineTo(pB.x, pB.y);
           ctx!.stroke();
+          ctx!.setLineDash([]);
         }
       }
 
       // Animated 3D Rain Particles when rainfall > 0
       if (rainfallMM > 0.5) {
-        ctx!.strokeStyle = 'rgba(125,211,252,0.65)';
+        ctx!.strokeStyle = 'rgba(0,71,225,0.55)';
         ctx!.lineWidth = 1.5;
         const drops = Math.min(45, Math.round(rainfallMM * 1.5) + 10);
         for (let d = 0; d < drops; d++) {
@@ -348,9 +378,7 @@ export default function Sim3DCanvas({
         }
       }
 
-      // Floating labels for selected building / sources
-      ctx!.fillStyle = '#e2e8f0';
-      ctx!.font = '12px system-ui, sans-serif';
+      // Floating labels for selected building / sources — ink chips on white
       if (mode === 'building') {
         const labels: Array<[Vec3, string]> = [
           [{ x: -95, y: 34, z: -25 }, 'Municipal'],
@@ -362,7 +390,7 @@ export default function Sim3DCanvas({
         ];
         for (const [v, text] of labels) {
           const p = project(v, curYaw, pitch, zoom, cx, cy);
-          ctx!.fillText(text, p.x - 24, p.y);
+          drawLabel(text, p.x - 24, p.y);
         }
       } else if (mode === 'accounting') {
         const labels: Array<[Vec3, string]> = [
@@ -377,11 +405,11 @@ export default function Sim3DCanvas({
         ];
         for (const [v, text] of labels) {
           const p = project(v, curYaw, pitch, zoom, cx, cy);
-          ctx!.fillText(text, p.x - 22, p.y);
+          drawLabel(text, p.x - 22, p.y);
         }
       } else if (mode === 'credits') {
         const p = project({ x: 0, y: 36, z: 115 }, curYaw, pitch, zoom, cx, cy);
-        ctx!.fillText('Hash-Chained Credit Ledger', p.x - 75, p.y);
+        drawLabel('Hash-Chained Credit Ledger', p.x - 75, p.y);
       }
 
       hitBoxesRef.current = hitBoxes;
@@ -392,8 +420,10 @@ export default function Sim3DCanvas({
     return () => cancelAnimationFrame(raf);
   }, [mode, run, selectedBuildingId, yaw, pitch, zoom, autoRotate, rainfallMM, municipalFactor]);
 
+  const selB = (run?.buildings ?? []).find((b) => b.id === selectedBuildingId) ?? run?.buildings?.[0];
+
   return (
-    <div style={{ position: 'relative', borderRadius: '10px', overflow: 'hidden', border: '1px solid rgba(148,163,184,0.25)' }}>
+    <div style={{ position: 'relative', overflow: 'hidden', border: '1px solid var(--line-strong)', background: '#fff' }}>
       <canvas
         ref={canvasRef}
         width={820}
@@ -425,13 +455,30 @@ export default function Sim3DCanvas({
           }
         }}
       />
+      {/* instrument HUD */}
+      <div className="hud" style={{ top: 10, left: 10 }}>
+        <h4>Mode · {mode}</h4>
+        <div className="hud-row"><span>Buildings</span><b>{run?.buildings?.length ?? 0}</b></div>
+        <div className="hud-row"><span>Sim clock</span><b>{run ? new Date(run.sim_clock_current).toISOString().slice(11, 16) : '—'}</b></div>
+        <div className="hud-row"><span>Step</span><b>{run ? `${run.step_count}/${run.max_steps}` : '—'}</b></div>
+        <div className="hud-row"><span>Rain</span><b>{rainfallMM} mm</b></div>
+        <div className="hud-row"><span>Muni factor</span><b>{municipalFactor.toFixed(2)}</b></div>
+      </div>
+      {selB && (
+        <div className="hud" style={{ bottom: 10, right: 10 }}>
+          <h4>Selected · {selB.name}</h4>
+          <div className="hud-row"><span>Storage</span><b>{Math.round(selB.storage_litres).toLocaleString()} L</b></div>
+          <div className="hud-row"><span>Fill</span><b>{Math.round((selB.storage_litres / Math.max(1, selB.tank_capacity_l)) * 100)}%</b></div>
+          <div className="hud-row"><span>Sensor</span><b>{selB.sensor_health}</b></div>
+        </div>
+      )}
       <div style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: '0.35rem' }}>
         <button type="button" className="btn" onClick={() => setZoom((z) => Math.min(1.8, z + 0.15))}>+</button>
-        <button type="button" className="btn" onClick={() => setZoom((z) => Math.max(0.6, z - 0.15))}>-</button>
+        <button type="button" className="btn" onClick={() => setZoom((z) => Math.max(0.6, z - 0.15))}>−</button>
         <button type="button" className="btn" onClick={() => setAutoRotate((a) => !a)}>{autoRotate ? 'Pause orbit' : 'Auto orbit'}</button>
         <button type="button" className="btn" onClick={() => { setYaw(0.68); setPitch(0.46); setZoom(1.0); setAutoRotate(true); }}>Reset 3D</button>
       </div>
-      <div style={{ position: 'absolute', bottom: 10, left: 12, color: '#cbd5e1', fontSize: '0.78rem', background: 'rgba(15,23,42,0.65)', padding: '4px 8px', borderRadius: '6px' }}>
+      <div style={{ position: 'absolute', bottom: 10, left: 12, color: 'var(--muted)', fontSize: '0.78rem', background: 'rgba(255,255,255,0.9)', border: '1px solid var(--line)', padding: '4px 8px' }}>
         Drag to orbit 3D · Click building to inspect · Mode: <strong>{mode.toUpperCase()}</strong>
       </div>
     </div>

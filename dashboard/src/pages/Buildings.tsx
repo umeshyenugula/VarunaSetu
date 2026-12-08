@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { platformApi, type PlatformBuilding, type TankItem, type WaterSource, type WISResult } from '../api/platformClient';
 import { Banner, Button, Card, Empty, Metric, TableWrap } from '../ui';
 
@@ -8,8 +8,10 @@ export default function Buildings() {
   const [sources, setSources] = useState<WaterSource[]>([]);
   const [tanks, setTanks] = useState<TankItem[]>([]);
   const [wis, setWis] = useState<WISResult | null>(null);
+  const [inspecting, setInspecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const inspectorRef = useRef<HTMLDivElement | null>(null);
 
   const [extId, setExtId] = useState('');
   const [name, setName] = useState('');
@@ -32,8 +34,12 @@ export default function Buildings() {
     }
   }
 
-  async function selectBuilding(b: PlatformBuilding) {
+  async function selectBuilding(b: PlatformBuilding, scrollToPanel = false) {
     setSelected(b);
+    setInspecting(true);
+    if (scrollToPanel) {
+      inspectorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
     try {
       const [sRes, tRes, wRes] = await Promise.all([
         platformApi.listSources(b.id),
@@ -43,9 +49,13 @@ export default function Buildings() {
       setSources(sRes.items ?? []);
       setTanks(tRes.items ?? []);
       setWis(wRes);
-    } catch {
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to inspect building');
       setSources([]);
       setTanks([]);
+      setWis(null);
+    } finally {
+      setInspecting(false);
     }
   }
 
@@ -130,6 +140,51 @@ export default function Buildings() {
         </form>
       </Card>
 
+      {selected && (
+        <div ref={inspectorRef}>
+          <Card
+            title={`Infrastructure & Scores · ${selected.name}`}
+            note="Persisted water sources, calibrated storage tanks, and Water Independence Score (WIS)."
+            actions={<Button onClick={() => void platformApi.recalcWIS(selected.id).then(setWis)} disabled={inspecting}>{inspecting ? 'Loading…' : 'Recalculate WIS'}</Button>}
+          >
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
+              <div>
+                <h3>Water Sources ({sources.length})</h3>
+                {sources.length === 0 ? <Empty>No sources registered.</Empty> : (
+                  <ul>{sources.map((s) => <li key={s.id}><strong>{s.source_type}</strong> — {s.name} ({s.measurement_boundary})</li>)}</ul>
+                )}
+              </div>
+              <div>
+                <h3>Storage Tanks ({tanks.length})</h3>
+                {tanks.length === 0 ? <Empty>No tanks registered.</Empty> : (
+                  <ul>{tanks.map((t) => <li key={t.id}><strong>{t.name}</strong> ({t.category}, {t.geometry_type}) — {t.capacity_litres.toLocaleString()} L</li>)}</ul>
+                )}
+              </div>
+            </div>
+            {wis ? (
+              <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border, #e2e8f0)' }}>
+                <h3>Water Independence Score: {wis.overall_score} / 100 ({wis.status})</h3>
+                <p style={{ fontSize: '0.85rem' }}>Model: <code>{wis.model_version}</code> · Confidence: {Math.round(wis.confidence_level * 100)}% · Storage resilience: {wis.storage_resilience_days} days</p>
+                <TableWrap>
+                  <table>
+                    <thead><tr><th>Component</th><th>Normalized</th><th>Weight</th><th>Weighted</th><th>Notes</th></tr></thead>
+                    <tbody>
+                      {wis.components.map((c) => (
+                        <tr key={c.component_key}><td>{c.label}</td><td>{c.normalized_score}</td><td>{c.weight}</td><td>{c.weighted_contribution}</td><td>{c.notes}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableWrap>
+              </div>
+            ) : (
+              <div style={{ marginTop: '1rem' }}>
+                <Empty>No WIS score computed yet. Click "Recalculate WIS" to compute and persist.</Empty>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
       <Card title="Building registry" actions={<div style={{ display: 'flex', gap: '0.5rem' }}><Button variant="primary" onClick={() => void seed100()} disabled={loading}>Seed 100 Demo Buildings</Button><Button onClick={() => void load()} disabled={loading}>Refresh</Button></div>}>
         {buildings.length === 0 ? (
           <Empty>No buildings registered yet. Register a building above or via <code>POST /api/v1/buildings</code>.</Empty>
@@ -148,13 +203,13 @@ export default function Buildings() {
               </thead>
               <tbody>
                 {buildings.map((b) => (
-                  <tr key={b.id}>
+                  <tr key={b.id} style={{ background: selected?.id === b.id ? 'var(--accent-wash, #eff6ff)' : undefined }}>
                     <td><code>{b.external_id}</code></td>
                     <td>{b.name}</td>
                     <td>{b.category}</td>
                     <td><code>{b.h3_index || '—'}</code></td>
                     <td>{b.capacity_litres.toLocaleString()}</td>
-                    <td><Button onClick={() => void selectBuilding(b)}>Inspect</Button></td>
+                    <td><Button variant={selected?.id === b.id ? 'primary' : 'default'} onClick={() => void selectBuilding(b, true)}>{selected?.id === b.id ? 'Inspecting' : 'Inspect'}</Button></td>
                   </tr>
                 ))}
               </tbody>
@@ -162,44 +217,6 @@ export default function Buildings() {
           </TableWrap>
         )}
       </Card>
-
-      {selected && (
-        <Card title={`Infrastructure · ${selected.name}`} note="Registered water sources, storage tanks, and Water Independence Score (WIS).">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
-            <div>
-              <h3>Water Sources ({sources.length})</h3>
-              {sources.length === 0 ? <Empty>No sources registered.</Empty> : (
-                <ul>{sources.map((s) => <li key={s.id}><strong>{s.source_type}</strong> — {s.name} ({s.measurement_boundary})</li>)}</ul>
-              )}
-            </div>
-            <div>
-              <h3>Storage Tanks ({tanks.length})</h3>
-              {tanks.length === 0 ? <Empty>No tanks registered.</Empty> : (
-                <ul>{tanks.map((t) => <li key={t.id}><strong>{t.name}</strong> ({t.category}, {t.geometry_type}) — {t.capacity_litres.toLocaleString()} L</li>)}</ul>
-              )}
-            </div>
-          </div>
-          {wis && (
-            <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border, #e2e8f0)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <h3>Water Independence Score: {wis.overall_score} / 100 ({wis.status})</h3>
-                <Button onClick={() => void platformApi.recalcWIS(selected.id).then(setWis)}>Recalculate WIS</Button>
-              </div>
-              <p style={{ fontSize: '0.85rem' }}>Model: <code>{wis.model_version}</code> · Confidence: {Math.round(wis.confidence_level * 100)}% · Storage resilience: {wis.storage_resilience_days} days</p>
-              <TableWrap>
-                <table>
-                  <thead><tr><th>Component</th><th>Normalized</th><th>Weight</th><th>Weighted</th><th>Notes</th></tr></thead>
-                  <tbody>
-                    {wis.components.map((c) => (
-                      <tr key={c.component_key}><td>{c.label}</td><td>{c.normalized_score}</td><td>{c.weight}</td><td>{c.weighted_contribution}</td><td>{c.notes}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TableWrap>
-            </div>
-          )}
-        </Card>
-      )}
     </div>
   );
 }

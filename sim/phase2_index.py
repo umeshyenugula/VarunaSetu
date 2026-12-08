@@ -8,7 +8,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PHASE2 = ROOT / "docs" / "results" / "phase2"
 
-
 def main() -> int:
     PHASE2.mkdir(parents=True, exist_ok=True)
     def exists(rel: str) -> str:
@@ -70,7 +69,6 @@ def main() -> int:
     (PHASE2 / "INDEX.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {PHASE2 / 'INDEX.md'}")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

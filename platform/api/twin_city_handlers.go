@@ -61,7 +61,7 @@ func (h *Handler) simStart(w http.ResponseWriter, r *http.Request) {
 			run.Step()
 		}
 	} else {
-		run.Step() // execute initial step so live state is immediately observable
+		run.Step()
 	}
 	h.Store.mu.Lock()
 	h.Store.simRuns[run.ID] = run

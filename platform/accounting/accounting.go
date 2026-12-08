@@ -1,5 +1,3 @@
-// Package accounting implements the deterministic Building Water Accounting
-// Engine and reconciliation equation: S_opening + I = S_closing + O + D.
 package accounting
 
 import (
@@ -26,10 +24,10 @@ const (
 
 type InflowItem struct {
 	ID                  string
-	SourceType          string // municipal | borewell | tanker | rainwater
-	MeasurementBoundary string // building_inlet | internal_transfer | ...
+	SourceType          string
+	MeasurementBoundary string
 	VolumeLitres        float64
-	VerificationState   string // ACCEPT | PROVISIONAL_ESCROW | QUARANTINE
+	VerificationState   string
 	UncertaintyLitres   float64
 }
 
@@ -57,8 +55,8 @@ type ReconcileInput struct {
 	Outflows               []OutflowItem
 	ExpectedSourcesCount   int
 	ReportingSourcesCount  int
-	DiscrepancyTolFrac     float64 // default 0.08 (8%)
-	DiscrepancyTolMinL     float64 // default 200 L
+	DiscrepancyTolFrac     float64
+	DiscrepancyTolMinL     float64
 	IsSimulated            bool
 }
 
@@ -89,8 +87,6 @@ type WaterAccount struct {
 	ComputedAt             time.Time     `json:"computed_at"`
 }
 
-// Reconcile executes S_opening + I = S_closing + O + D using fixed-point
-// 0.0001-litre integer arithmetic to prevent floating-point drift.
 func Reconcile(in ReconcileInput, now time.Time) WaterAccount {
 	if in.DiscrepancyTolFrac <= 0 {
 		in.DiscrepancyTolFrac = 0.08
@@ -111,7 +107,7 @@ func Reconcile(in ReconcileInput, now time.Time) WaterAccount {
 	ovfFP = toFP(in.MeasuredOverflowLitres)
 
 	for _, item := range in.Inflows {
-		// Prevent double counting: internal tank-to-tank transfers are never new building inflows.
+
 		if item.MeasurementBoundary == "internal_transfer" || item.MeasurementBoundary == "transfer" {
 			xferCnt++
 			continue
@@ -152,7 +148,7 @@ func Reconcile(in ReconcileInput, now time.Time) WaterAccount {
 	}
 
 	totalOutflowsFP := consFP + knownOutFP + ovfFP + confLossFP
-	// S_opening + I = S_closing + O + D  =>  D = (S_opening + I) - (S_closing + O)
+
 	diffFP := (openFP + totInFP) - (closeFP + totalOutflowsFP)
 
 	completeness := 1.0

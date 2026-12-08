@@ -36,25 +36,18 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable, Iterable, NamedTuple, Sequence
 
-try:  # imported as ``sim.ablation_experiment``
+try:
     from . import config
-except ImportError:  # executed as ``python sim/ablation_experiment.py``
-    import config  # type: ignore[no-redef]
-
-
-# ---------------------------------------------------------------------------
-# Data structures
-# ---------------------------------------------------------------------------
-
+except ImportError:
+    import config
 
 class CellProfile(NamedTuple):
     """Rainfall and radar properties of one synthetic cell."""
 
-    storms: tuple[tuple[float, float, float], ...]  # (centre_s, width_s, peak_mm)
+    storms: tuple[tuple[float, float, float], ...]
     baseline_mm: float
     radar_gain: float
     radar_bias_mm: float
-
 
 class Event(NamedTuple):
     """One synthetic telemetry reading.
@@ -74,7 +67,6 @@ class Event(NamedTuple):
     runoff: float
     stored_litres: float
     fraudulent: bool
-
 
 @dataclass
 class Confusion:
@@ -111,14 +103,12 @@ class Confusion:
     def negatives(self) -> int:
         return self.tn + self.fp
 
-
 @dataclass(frozen=True)
 class Metrics:
     precision: float
     recall: float
     f1: float
     false_positive_rate: float
-
 
 class Decisions(NamedTuple):
     """Binary reject/accept outcomes of the four methods."""
@@ -127,7 +117,6 @@ class Decisions(NamedTuple):
     physics: bool
     peer: bool
     hybrid: bool
-
 
 @dataclass(frozen=True)
 class RunRecord:
@@ -142,28 +131,19 @@ class RunRecord:
     def confusion(self) -> Confusion:
         return Confusion(tn=self.tn, fp=self.fp, fn=self.fn, tp=self.tp)
 
-
-# ---------------------------------------------------------------------------
-# Deterministic generation
-# ---------------------------------------------------------------------------
-
-
 def _scenario_index(scenario: config.Scenario) -> int:
     return config.SCENARIOS.index(scenario)
-
 
 def _rng(seed: int, scenario_index: int) -> random.Random:
     """A stable integer seed; never uses Python's randomized ``hash``."""
 
     return random.Random(seed * config.SEED_STRIDE + scenario_index)
 
-
 def _rainfall_at(profile: CellProfile, t: float) -> float:
     total = profile.baseline_mm
     for centre, width, peak in profile.storms:
         total += peak * math.exp(-0.5 * ((t - centre) / width) ** 2)
     return total
-
 
 def _build_world(
     rng: random.Random, scenario: config.Scenario
@@ -232,7 +212,6 @@ def _build_world(
     ]
     return profiles, areas, coeffs
 
-
 def _radar_mm(
     rng: random.Random,
     profile: CellProfile,
@@ -249,7 +228,6 @@ def _radar_mm(
         )
     spot_noise = config.RADAR_ABS_NOISE_MM + config.RADAR_REL_NOISE * max(true_mm, 0.0)
     return max(0.0, true_mm * profile.radar_gain + rng.gauss(0.0, spot_noise))
-
 
 def _claim_mm(
     rng: random.Random,
@@ -286,7 +264,6 @@ def _claim_mm(
             ),
         )
     raise ValueError(f"unknown scenario mode: {scenario.mode}")
-
 
 def generate_events(
     scenario: config.Scenario,
@@ -346,7 +323,7 @@ def generate_events(
 
         claimed_litres = claim_mm * area_m2 * runoff
         free_space = config.TANK_CAPACITY_L - stored
-        if claimed_litres > free_space:  # not expected; keeps every event valid
+        if claimed_litres > free_space:
             claimed_litres = free_space
 
         events.append(
@@ -367,18 +344,11 @@ def generate_events(
     events.sort(key=lambda e: (e.t, e.cell, e.device))
     return events
 
-
-# ---------------------------------------------------------------------------
-# Verification methods
-# ---------------------------------------------------------------------------
-
-
 def _median_sorted(values: Sequence[float]) -> float:
     n = len(values)
     if n % 2 == 1:
         return values[n // 2]
     return values[n // 2 - 1] / 2.0 + values[n // 2] / 2.0
-
 
 def _peer_stats(peers: list[float]) -> tuple[float, float, float]:
     """Median, MAD and spread of an already non-empty peer list."""
@@ -388,7 +358,6 @@ def _peer_stats(peers: list[float]) -> tuple[float, float, float]:
     deviations = sorted(abs(x - median) for x in peers)
     mad = _median_sorted(deviations)
     return median, mad, peers[-1] - peers[0]
-
 
 def classify(r_obs: float, radar_mm: float, peers: Sequence[float]) -> Decisions:
     """Apply the four binary methods to one reading and its peer depths.
@@ -427,7 +396,6 @@ def classify(r_obs: float, radar_mm: float, peers: Sequence[float]) -> Decisions
         if outlier:
             hybrid_reject = True
         elif radar_dry and peers_rain and coherent:
-            # The Go verifier would hold this in provisional escrow.
             hybrid_reject = True
         else:
             hybrid_reject = r_obs > r_max
@@ -438,7 +406,6 @@ def classify(r_obs: float, radar_mm: float, peers: Sequence[float]) -> Decisions
         peer=peer_reject,
         hybrid=hybrid_reject,
     )
-
 
 def evaluate_events(events: Iterable[Event]) -> dict[str, Confusion]:
     """Apply all four methods to a chronologically ordered event stream.
@@ -462,7 +429,6 @@ def evaluate_events(events: Iterable[Event]) -> dict[str, Confusion]:
             for device, (ts, depth) in window.items()
             if device != event.device and event.t - ts <= config.PEER_MAX_AGE_S
         ]
-        # Record after collecting peers: a device is never its own peer.
         window[event.device] = (event.t, r_obs)
 
         decision = classify(r_obs, event.radar_mm, peers)
@@ -472,12 +438,6 @@ def evaluate_events(events: Iterable[Event]) -> dict[str, Confusion]:
         results["hybrid"].add(event.fraudulent, decision.hybrid)
 
     return results
-
-
-# ---------------------------------------------------------------------------
-# Metrics
-# ---------------------------------------------------------------------------
-
 
 def metrics_from_confusion(confusion: Confusion) -> Metrics:
     """Precision, recall, F1 and FPR. A zero denominator yields 0.0."""
@@ -493,7 +453,6 @@ def metrics_from_confusion(confusion: Confusion) -> Metrics:
     fpr = fp / (fp + tn) if fp + tn else 0.0
     return Metrics(precision, recall, f1, fpr)
 
-
 def mean_std(values: Sequence[float]) -> tuple[float, float]:
     """Mean and sample standard deviation (n-1); std is 0.0 for n < 2."""
 
@@ -503,12 +462,6 @@ def mean_std(values: Sequence[float]) -> tuple[float, float]:
     if len(values) < 2:
         return mean, 0.0
     return mean, statistics.stdev(values)
-
-
-# ---------------------------------------------------------------------------
-# Experiment driver
-# ---------------------------------------------------------------------------
-
 
 def run_experiment(
     events_per_seed: int = config.EVENTS_PER_SEED,
@@ -554,12 +507,6 @@ def run_experiment(
                 )
     return records
 
-
-# ---------------------------------------------------------------------------
-# Aggregation helpers
-# ---------------------------------------------------------------------------
-
-
 def _scenario_rows(records: Sequence[RunRecord]) -> list[list[str]]:
     grouped: dict[tuple[str, str], list[RunRecord]] = {}
     for record in records:
@@ -602,7 +549,6 @@ def _scenario_rows(records: Sequence[RunRecord]) -> list[list[str]]:
                 ]
             )
     return rows
-
 
 def _overall_rows(records: Sequence[RunRecord]) -> list[list[str]]:
     by_seed_method: dict[int, dict[str, Confusion]] = {}
@@ -647,7 +593,6 @@ def _overall_rows(records: Sequence[RunRecord]) -> list[list[str]]:
             ]
         )
     return rows
-
 
 def _confusion_rows(records: Sequence[RunRecord]) -> list[list[str]]:
     by_scenario_seed: dict[tuple[str, int], dict[str, Confusion]] = {}
@@ -739,22 +684,14 @@ def _confusion_rows(records: Sequence[RunRecord]) -> list[list[str]]:
         )
     return rows
 
-
 def _fmt(value: float) -> str:
     return f"{value:.{config.FLOAT_DECIMALS}f}"
-
-
-# ---------------------------------------------------------------------------
-# Output
-# ---------------------------------------------------------------------------
-
 
 def _write_csv(path: str, header: Sequence[str], rows: Sequence[Sequence[str]]) -> None:
     with open(path, "w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(header)
         writer.writerows(rows)
-
 
 def write_results(
     records: Sequence[RunRecord],
@@ -829,14 +766,12 @@ def write_results(
         command,
     )
 
-
 def _markdown_table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
     lines = ["| " + " | ".join(header) + " |"]
     lines.append("|" + "|".join("---" for _ in header) + "|")
     for row in rows:
         lines.append("| " + " | ".join(row) + " |")
     return "\n".join(lines)
-
 
 def _write_method_md(
     path: str,
@@ -908,8 +843,6 @@ Generated by `sim/ablation_experiment.py` on {now} UTC.
 - Scenarios: {len(config.SCENARIOS)}
 - Methods: {", ".join(config.METHOD_ORDER)}
 
-## Scope and honesty statement
-
 This is a **synthetic simulation**, not field data and not a claim about
 Hyderabad rainfall or flood behaviour. The numbers below describe the
 behaviour of four algorithms on the generator in `sim/config.py`. They are
@@ -921,8 +854,6 @@ evaluation seeds, and no result was adjusted to match a historical headline
 figure. A rerun with the same code, seeds, parameters and Python
 implementation reproduces the tables to the printed precision.
 
-## Ground truth and event proportions
-
 `fraudulent=True` means the claimed effective depth is deliberately
 inconsistent with the synthetic rainfall process. Honest sensor noise and
 under-claims are not fraud. Positive class = fraudulent reading.
@@ -933,8 +864,6 @@ Scenarios 1-5 use an exact number of fraudulent events per seed
 (`round(fraud_fraction × events)`). The coordinated scenarios choose a fixed
 fraction of compromised devices in every cell; the realised event share is
 therefore close to, but not exactly, the nominal fraction.
-
-## Distributions and world parameters
 
 | Parameter | Value |
 |---|---|
@@ -970,20 +899,12 @@ rule is not the discriminating factor. All four methods would reject a
 capacity overflow before their main rule; this experiment does not measure
 capacity validation.
 
-## Verification methods
-
-### 1. Static threshold
-
 Accept when `R_obs <= {config.STATIC_THRESHOLD_MM} mm`; reject otherwise.
 This is a naive fixed-depth baseline. It does not use radar or peers.
-
-### 2. Physics-only
 
 Accept when `R_obs <= R_max`, where
 `R_max = {config.ALPHA} × RadarMM + {config.BETA_MM}`; reject otherwise.
 This is the Go verifier's radar physical bound without peer evidence.
-
-### 3. Peer-only
 
 Maintain a per-cell window containing the latest observation from each
 device. Peers are other devices observed within `{config.PEER_MAX_AGE_S}`
@@ -993,8 +914,6 @@ seconds. When at least `{config.MIN_PEERS}` peers exist, compute
 Reject when `Z > {config.OUTLIER_Z}` **and** `R_obs > M` (a positive
 outlier). With fewer than `{config.MIN_PEERS}` peers, accept: peer-only has
 no evidence to reject. Radar is not used.
-
-### 4. Hybrid physics + peers
 
 With fewer than `{config.MIN_PEERS}` peers, accept when `R_obs <= R_max`
 and reject otherwise. With enough peers, first reject a positive outlier.
@@ -1008,8 +927,6 @@ The dry-radar/rainy-peer case corresponds to the Go verifier's
 `PROVISIONAL_ESCROW`. Phase 0B has no TTL resolution, so a provisional
 escrow is counted as **not accepted** (rejected) for the binary confusion
 matrix. This is conservative and is stated in the limitations.
-
-## Metrics
 
 For each scenario, seed and method:
 
@@ -1029,11 +946,7 @@ adversarial scenario mix, not a real-world fraud prevalence.
 
 {overall_table}
 
-## Latest results — per scenario
-
 {scenario_table}
-
-## Reproducibility
 
 ```bash
 bash sim/run_all.sh
@@ -1069,12 +982,6 @@ randomized `hash` is never used.
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(document)
 
-
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
-
-
 def _parse_seeds(raw: str) -> tuple[int, ...]:
     parts = [part.strip() for part in raw.split(",") if part.strip()]
     if not parts:
@@ -1084,11 +991,9 @@ def _parse_seeds(raw: str) -> tuple[int, ...]:
     except ValueError as exc:
         raise argparse.ArgumentTypeError(f"invalid seed list: {raw}") from exc
 
-
 def _parse_scenarios(raw: str) -> tuple[str, ...] | None:
     parts = [part.strip() for part in raw.split(",") if part.strip()]
     return tuple(parts) if parts else None
-
 
 def _progress(scenario: str, seed: int, by_method: dict[str, Confusion]) -> None:
     def line(method: str) -> str:
@@ -1100,7 +1005,6 @@ def _progress(scenario: str, seed: int, by_method: dict[str, Confusion]) -> None
         file=sys.stderr,
         flush=True,
     )
-
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
@@ -1147,7 +1051,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     print(f"wrote results to {args.output_dir}", file=sys.stderr)
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

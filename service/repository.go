@@ -16,13 +16,10 @@ import (
 var ErrNotFound = errors.New("service: not found")
 var ErrIdempotencyConflict = errors.New("service: idempotency key reused with different payload")
 
-// ErrCapacityReservation means the claim does not fit the building's
-// reservable capacity. It is a client-visible conflict, not a server fault.
 var ErrCapacityReservation = errors.New("service: capacity reservation failed")
 
 type Repository struct{ DB *sql.DB }
 
-// PublicKey resolves persisted device enrollment for signed telemetry.
 func (r *Repository) PublicKey(deviceID string) (ed25519.PublicKey, error) {
 	if err := r.ensureDB(); err != nil {
 		return nil, err
@@ -45,7 +42,6 @@ func (r *Repository) PublicKey(deviceID string) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(append([]byte(nil), key...)), nil
 }
 
-// IsRevoked reports the persisted revocation state for a device.
 func (r *Repository) IsRevoked(deviceID string) bool {
 	if err := r.ensureDB(); err != nil {
 		return false
@@ -64,9 +60,6 @@ func (r *Repository) ensureDB() error {
 	return nil
 }
 
-// StoreReading atomically reserves capacity, records the reading, persists its
-// decision, creates a durable escrow when required, and applies durable
-// radar-based corroboration to eligible pending escrows in the same cell.
 func (r *Repository) StoreReading(ctx context.Context, deviceID, key string, ts time.Time, t Telemetry, d verifier.Decision, expiry time.Time, payloadHash []byte, cfg verifier.Config) (ReadingResult, error) {
 	if err := r.ensureDB(); err != nil {
 		return ReadingResult{}, err
@@ -107,9 +100,7 @@ func (r *Repository) StoreReading(ctx context.Context, deviceID, key string, ts 
 		}
 		return ReadingResult{}, fmt.Errorf("lock capacity: %w", err)
 	}
-	// A QUARANTINEd claim is never credited, so it must not consume the
-	// building's reservable capacity: otherwise one rejected (or malicious)
-	// claim locks out every later honest reading of that building.
+
 	reserve := d.State != verifier.StateQuarantine
 	if t.StoredLitres > t.CapacityLitres || t.ClaimedLitres > t.CapacityLitres-t.StoredLitres || (reserve && t.ClaimedLitres > available) {
 		return ReadingResult{}, ErrCapacityReservation
@@ -157,9 +148,6 @@ func (r *Repository) StoreReading(ctx context.Context, deviceID, key string, ts 
 	return ReadingResult{ID: id, Decision: d, CreatedAt: createdAt, Corroborated: corroborated}, nil
 }
 
-// corroborateEligibleRadarTx durably corroborates pending escrows in cell that
-// are older than readingTime and within ttl, mirroring verifier radar
-// corroboration eligibility. Conditional updates make races with expiry safe.
 func corroborateEligibleRadarTx(ctx context.Context, tx *sql.Tx, cell string, readingTime time.Time, ttl time.Duration) (int, error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT er.id, er.reading_id, tr.claimed_litres
@@ -216,7 +204,6 @@ func corroborateEligibleRadarTx(ctx context.Context, tx *sql.Tx, cell string, re
 	return n, nil
 }
 
-// CorroborateEscrow conditionally transitions a single PENDING escrow.
 func (r *Repository) CorroborateEscrow(ctx context.Context, id string, now time.Time) error {
 	if err := r.ensureDB(); err != nil {
 		return err
@@ -320,9 +307,6 @@ func (r *Repository) RecentPeers(ctx context.Context, cell string, before time.T
 	return peers, nil
 }
 
-// RecentPeerReadings returns the latest eligible persisted reading per device
-// in a cell/time window, in ascending event-time order for deterministic
-// verifier seeding. It supplies DB-backed peers to the existing verifier logic.
 func (r *Repository) RecentPeerReadings(ctx context.Context, cell string, before time.Time, maxAge time.Duration, exclude string, limit int) ([]PeerReading, error) {
 	if err := r.ensureDB(); err != nil {
 		return nil, err
@@ -441,7 +425,6 @@ func appendAuditEntryTx(ctx context.Context, tx *sql.Tx, eventRef string, eventT
 	return err
 }
 
-// ListReadings returns dashboard-facing reading projections (additive read API).
 func (r *Repository) ListReadings(ctx context.Context, limit int) ([]ReadingView, error) {
 	if err := r.ensureDB(); err != nil {
 		return nil, err
@@ -481,7 +464,6 @@ func (r *Repository) ListReadings(ctx context.Context, limit int) ([]ReadingView
 	return out, rows.Err()
 }
 
-// ListEscrows returns dashboard-facing escrow projections (additive read API).
 func (r *Repository) ListEscrows(ctx context.Context, limit int) ([]EscrowView, error) {
 	if err := r.ensureDB(); err != nil {
 		return nil, err
@@ -518,7 +500,6 @@ func (r *Repository) ListEscrows(ctx context.Context, limit int) ([]EscrowView, 
 	return out, rows.Err()
 }
 
-// ListCellSummaries returns recent per-cell decision summaries (additive read API).
 func (r *Repository) ListCellSummaries(ctx context.Context, limit int) ([]CellSummary, error) {
 	if err := r.ensureDB(); err != nil {
 		return nil, err
@@ -553,7 +534,6 @@ func (r *Repository) ListCellSummaries(ctx context.Context, limit int) ([]CellSu
 	return out, rows.Err()
 }
 
-// Analytics computes aggregate metrics from persisted readings/escrows.
 func (r *Repository) Analytics(ctx context.Context) (AnalyticsSummary, error) {
 	if err := r.ensureDB(); err != nil {
 		return AnalyticsSummary{}, err
@@ -585,7 +565,6 @@ func (r *Repository) Analytics(ctx context.Context) (AnalyticsSummary, error) {
 	return a, nil
 }
 
-// ListLedgerEntries returns audit ledger projections when migration 002 tables exist.
 func (r *Repository) ListLedgerEntries(ctx context.Context, limit int) ([]LedgerEntryView, error) {
 	if err := r.ensureDB(); err != nil {
 		return nil, err

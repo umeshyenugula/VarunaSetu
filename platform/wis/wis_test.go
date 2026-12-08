@@ -8,7 +8,6 @@ import (
 func TestWISCalculationAndGating(t *testing.T) {
 	now := time.Now().UTC()
 
-	// Insufficient data must not emit a confident score
 	insuff := Calculate(Input{
 		BuildingID:       "b1",
 		DataCompleteness: 0.2,
@@ -17,7 +16,6 @@ func TestWISCalculationAndGating(t *testing.T) {
 		t.Fatalf("expected INSUFFICIENT_DATA with 0 score, got %+v", insuff)
 	}
 
-	// High rainwater & high storage vs high groundwater reliance
 	rwhResilient := Calculate(Input{
 		BuildingID:           "b2",
 		VerifiedRainwaterL:   4000,

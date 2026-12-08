@@ -12,8 +12,6 @@ import (
 
 var idT0 = time.Date(2026, 11, 7, 12, 0, 0, 0, time.UTC)
 
-// Compile-time checks that the registry and revocation set satisfy the public
-// interfaces used by NewVerifier.
 var (
 	_ PublicKeyStore = (*Registry)(nil)
 	_ RevocationList = (*Registry)(nil)
@@ -21,7 +19,6 @@ var (
 	_ RevocationList = (*RevocationSet)(nil)
 )
 
-// newTestSetup creates one enrolled device and a verifier using cfg.
 func newTestSetup(t *testing.T) (*Registry, *KeyPair, *Signer, *Verifier) {
 	t.Helper()
 	return newTestSetupWithConfig(t, DefaultConfig())

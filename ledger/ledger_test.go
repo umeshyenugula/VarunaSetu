@@ -21,7 +21,7 @@ func TestAppendVerifyAndCanonicalHash(t *testing.T) {
 	if e1.ComputeHash() != e1.Hash {
 		t.Fatal("hash mismatch")
 	}
-	// same logical instant in UTC must hash the same as UTC-normalized append
+
 	e2, err := l.Append("reading:def", ts.UTC())
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +32,7 @@ func TestAppendVerifyAndCanonicalHash(t *testing.T) {
 	if err := l.Verify(); err != nil {
 		t.Fatal(err)
 	}
-	// canonical bytes are deterministic and include schema/fields in order
+
 	b := e1.CanonicalBytes()
 	s := string(b)
 	if !strings.HasPrefix(s, SchemaV1+"\n0\nreading:abc\n"+GenesisPrev+"\n") {
@@ -52,16 +52,15 @@ func TestTamperDetection_ModifiedHistoricalEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	entries := l.Entries()
-	entries[1].EventRef = "evt:TAMPERED" // historical entry modified, hash not updated
+	entries[1].EventRef = "evt:TAMPERED"
 	l.ReplaceEntriesForTest(entries)
 	if err := l.Verify(); err == nil {
 		t.Fatal("expected verification failure for tampered historical entry")
 	} else if !strings.Contains(err.Error(), "hash mismatch") && !strings.Contains(err.Error(), "previous hash mismatch") {
-		// hash mismatch on modified entry is the direct detection
+
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// If attacker also recomputes that entry's hash, linkage breaks at next entry.
 	entries = l.Entries()
 	entries[1].EventRef = "evt:TAMPERED"
 	entries[1].Hash = entries[1].ComputeHash()
@@ -87,21 +86,18 @@ func TestCheckpointValidAndInvalid(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Modified checkpoint
 	bad := cp
 	bad.HeadHash = strings.Repeat("0", 64)
 	if err := VerifyCheckpoint(pub, bad, head); err == nil {
 		t.Fatal("expected modified checkpoint to fail")
 	}
 
-	// Invalid signature
 	bad2 := cp
 	bad2.Signature[0] ^= 0xff
 	if err := VerifyCheckpoint(pub, bad2, head); err == nil {
 		t.Fatal("expected invalid signature")
 	}
 
-	// Wrong key
 	pub2, _, _ := ed25519.GenerateKey(rand.Reader)
 	if err := VerifyCheckpoint(pub2, cp, head); err == nil {
 		t.Fatal("expected wrong key to fail")
@@ -109,8 +105,7 @@ func TestCheckpointValidAndInvalid(t *testing.T) {
 }
 
 func TestRewrittenChainWithForgedCheckpoint(t *testing.T) {
-	// Demonstrates the documented limitation boundary: a verifier who trusts the
-	// correct public key detects a checkpoint forged by a different key.
+
 	l := New()
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	for i := 0; i < 3; i++ {
@@ -123,7 +118,6 @@ func TestRewrittenChainWithForgedCheckpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Administrator rewrites entire chain and forges a checkpoint with attacker key.
 	attackerPub, attackerPriv, _ := ed25519.GenerateKey(rand.Reader)
 	rewritten := New()
 	for i := 0; i < 3; i++ {
@@ -137,7 +131,7 @@ func TestRewrittenChainWithForgedCheckpoint(t *testing.T) {
 	if err := VerifyCheckpoint(legitPub, forged, forgedHead); err == nil {
 		t.Fatal("expected verifier with legitimate key to reject forged checkpoint")
 	}
-	// The rewritten chain is internally consistent but represents a different history.
+
 	if err := rewritten.Verify(); err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +155,7 @@ func TestCheckpointerInterval(t *testing.T) {
 		e, _ := l.Append("evt", base.Add(time.Duration(i)*time.Second))
 		_, _ = cp.MaybeCheckpoint(e, base)
 	}
-	if len(w.cps) != 2 { // seq 1 (2nd entry) and seq 3 (4th)
+	if len(w.cps) != 2 {
 		t.Fatalf("expected 2 checkpoints, got %d", len(w.cps))
 	}
 }

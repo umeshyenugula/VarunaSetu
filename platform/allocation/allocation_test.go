@@ -14,7 +14,7 @@ func TestTankerAndHydraulicSeparation(t *testing.T) {
 	}
 	edges := []Edge{
 		{ID: "e1", FromNodeID: "sup-1", ToNodeID: "dem-1", TransferMode: ModeTanker, DistanceKM: 2.4, TravelTimeMin: 12, CostPerKL: 120, TankerCapacityL: 6000, Active: true},
-		{ID: "e2", FromNodeID: "sup-1", ToNodeID: "dem-1", TransferMode: ModeHydraulicOverflow, DistanceKM: 0.2, PipeCapacityLPH: 5000, HydraulicallyFeasible: true, Active: true}, // uphill! must reject
+		{ID: "e2", FromNodeID: "sup-1", ToNodeID: "dem-1", TransferMode: ModeHydraulicOverflow, DistanceKM: 0.2, PipeCapacityLPH: 5000, HydraulicallyFeasible: true, Active: true},
 		{ID: "e3", FromNodeID: "sup-1", ToNodeID: "pit-1", TransferMode: ModeHydraulicOverflow, DistanceKM: 0.1, PipeCapacityLPH: 4000, ElevationDropM: 10, HydraulicallyFeasible: true, Active: true},
 	}
 

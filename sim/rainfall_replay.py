@@ -32,14 +32,13 @@ from typing import Any, Sequence
 try:
     from . import three_state as ts
 except ImportError:
-    import three_state as ts  # type: ignore[no-redef]
+    import three_state as ts
 
 SEEDS = (1, 2, 3, 4, 5)
 DEVICES_PER_CELL = 12
 CELLS = 8
-RADAR_LAG_OPTIONS_H = (0, 1, 2, 3)  # hours
+RADAR_LAG_OPTIONS_H = (0, 1, 2, 3)
 LABEL = "gridded weather-context replay (Open-Meteo archive context), not rooftop ground truth"
-
 
 @dataclass
 class ReplayConfig:
@@ -48,8 +47,7 @@ class ReplayConfig:
     attack_fraction: float = 0.10
     radar_lag_hours: int = 1
     seed: int = 1
-    events_per_hour: int = 1  # one reading per device per hour by default
-
+    events_per_hour: int = 1
 
 def _read_archive(csv_path: Path) -> list[dict[str, Any]]:
     rows = []
@@ -59,9 +57,7 @@ def _read_archive(csv_path: Path) -> list[dict[str, Any]]:
             rows.append(row)
     return rows
 
-
 def _synthetic_fallback(start: str = "2025-07-01", end: str = "2025-09-30") -> list[dict[str, Any]]:
-    # Deterministic synthetic hourly series with monsoon-like bursts. Clearly not archive.
     rng = random.Random(20250701)
     start_dt = datetime.fromisoformat(start)
     end_dt = datetime.fromisoformat(end)
@@ -79,11 +75,9 @@ def _synthetic_fallback(start: str = "2025-07-01", end: str = "2025-09-30") -> l
                      "source": "SYNTHETIC_FALLBACK_NOT_ARCHIVE"})
     return rows
 
-
 def load_hourly_rain(archive_csv: Path) -> tuple[list[dict[str, Any]], str]:
     if archive_csv.exists():
         rows = _read_archive(archive_csv)
-        # Normalize field names from retrieval output.
         out = []
         for r in rows:
             rain = r.get("rain_mm") or r.get("rain") or r.get("precipitation_mm") or r.get("precipitation") or "0"
@@ -95,18 +89,14 @@ def load_hourly_rain(archive_csv: Path) -> tuple[list[dict[str, Any]], str]:
         return out, "archive"
     return _synthetic_fallback(), "synthetic_fallback"
 
-
 def _parse_local_time(value: str) -> datetime:
-    # Treat local archive timestamps as naive local context; attach UTC for stable ordering in sim.
     dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt
 
-
 def generate_replay(hourly: Sequence[dict[str, Any]], cfg: ReplayConfig) -> list[dict[str, Any]]:
     rng = random.Random(cfg.seed)
-    # Per-device catchment differences.
     devices = []
     for c in range(cfg.cells):
         for d in range(cfg.devices_per_cell):
@@ -117,7 +107,6 @@ def generate_replay(hourly: Sequence[dict[str, Any]], cfg: ReplayConfig) -> list
                 "bias_mm": rng.gauss(0.0, 0.15),
             })
 
-    # Precompute lagged radar series per cell (shared radar, lagged).
     rain_series = [max(0.0, float(h["rain_mm"])) for h in hourly]
     lag = max(0, cfg.radar_lag_hours)
 
@@ -131,13 +120,11 @@ def generate_replay(hourly: Sequence[dict[str, Any]], cfg: ReplayConfig) -> list
         for step in range(cfg.events_per_hour):
             when = t0 + timedelta(minutes=step * (60 // max(1, cfg.events_per_hour)))
             for dev in devices:
-                # Device observation of gridded rain context (not rooftop truth).
                 catchment_factor = rng.uniform(0.85, 1.15)
                 noise = rng.gauss(0.0, 0.2)
                 observed_mm = max(0.0, true_rain * catchment_factor + dev["bias_mm"] + noise)
                 fraudulent = rng.random() < cfg.attack_fraction
                 if fraudulent:
-                    # Attack: inflate claim, sometimes under dry radar.
                     claim_mm = max(observed_mm + rng.uniform(3.0, 12.0), rng.uniform(5.0, 15.0))
                     if rng.random() < 0.5:
                         radar_mm_event = min(radar_mm, 0.3)
@@ -166,7 +153,6 @@ def generate_replay(hourly: Sequence[dict[str, Any]], cfg: ReplayConfig) -> list
                 })
     return events
 
-
 def evaluate_replay(events: Sequence[dict[str, Any]]) -> dict[str, Any]:
     v = ts.ThreeStateVerifier()
     counts = {"total": 0, "accept": 0, "escrow": 0, "quarantine": 0,
@@ -183,7 +169,6 @@ def evaluate_replay(events: Sequence[dict[str, Any]]) -> dict[str, Any]:
         counts["total"] += 1
         counts[d.state.lower() if d.state != ts.PROVISIONAL_ESCROW else "escrow"] += 1
         fraud = bool(e["fraudulent"])
-        # Resolved-style simple mapping for replay summary: escrow treated as not accepted.
         accepted = d.state == ts.ACCEPT
         if fraud and not accepted:
             counts["tp"] += 1
@@ -200,7 +185,6 @@ def evaluate_replay(events: Sequence[dict[str, Any]]) -> dict[str, Any]:
     fpr = fp / (fp + tn) if (fp + tn) else 0.0
     counts.update({"precision": prec, "recall": rec, "f1": f1, "fpr": fpr})
     return counts
-
 
 def run(output_dir: Path, archive_csv: Path, seeds: Sequence[int] = SEEDS,
         cells: int = CELLS, devices_per_cell: int = DEVICES_PER_CELL) -> None:
@@ -225,7 +209,6 @@ def run(output_dir: Path, archive_csv: Path, seeds: Sequence[int] = SEEDS,
             }
             summary_rows.append(row)
             all_metrics.append((lag, metrics))
-            # Save a small sample for inspection (first seed/lag=1).
             if seed == seeds[0] and lag == 1:
                 sample_path = output_dir / "replay_sample_events.csv"
                 with sample_path.open("w", newline="", encoding="utf-8") as f:
@@ -275,7 +258,6 @@ def run(output_dir: Path, archive_csv: Path, seeds: Sequence[int] = SEEDS,
     (output_dir / "REPLAY.md").write_text("\n".join(report) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {out_csv} (source={source}, hours={len(hourly)})")
 
-
 def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Rainfall replay (Phase 2).")
     p.add_argument("--archive-csv", default="docs/results/phase2/rainfall/open_meteo_archive_hourly.csv")
@@ -287,7 +269,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     seeds = tuple(int(s.strip()) for s in args.seeds.split(",") if s.strip())
     run(Path(args.output_dir), Path(args.archive_csv), seeds=seeds, cells=args.cells, devices_per_cell=args.devices_per_cell)
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

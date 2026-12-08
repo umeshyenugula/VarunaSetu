@@ -26,7 +26,7 @@ import (
 func setupIntegration(t *testing.T) (*testDB, *testEnv, http.Handler, string) {
 	t.Helper()
 	if testing.Short() && os.Getenv("HYDROLEDGER_TEST_DATABASE_URL") == "" {
-		// allow short only when explicitly using external DB? still try docker; skip handled in openTestDB
+
 	}
 	tdb := openTestDB(t)
 	applyMigrations(t, tdb.DB)
@@ -45,7 +45,7 @@ func setupIntegration(t *testing.T) (*testDB, *testEnv, http.Handler, string) {
 func TestMigrationsExecute(t *testing.T) {
 	tdb := openTestDB(t)
 	applyMigrations(t, tdb.DB)
-	// idempotent re-run
+
 	applyMigrations(t, tdb.DB)
 	var n int
 	if err := tdb.DB.QueryRow(`SELECT count(*) FROM information_schema.tables WHERE table_name IN ('building','device','telemetry_reading','verification_decision','escrow_record','ledger_entry')`).Scan(&n); err != nil {
@@ -67,7 +67,6 @@ func TestPostTelemetry_DuplicateDelayedReorderedMalformed(t *testing.T) {
 	base := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
 	env.setNow(base.Add(30 * time.Second))
 
-	// malformed JSON
 	r := httptest.NewRequest(http.MethodPost, "/telemetry/readings", bytes.NewBufferString("{"))
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
@@ -75,7 +74,6 @@ func TestPostTelemetry_DuplicateDelayedReorderedMalformed(t *testing.T) {
 		t.Fatalf("malformed json: got %d %s", w.Code, w.Body.String())
 	}
 
-	// malformed: unknown field (strict)
 	nonce, _ := identity.NewNonce()
 	req := signRequest(t, kp, base, nonce, testTelemetry(cell, 1))
 	body, _ := json.Marshal(req)
@@ -91,7 +89,6 @@ func TestPostTelemetry_DuplicateDelayedReorderedMalformed(t *testing.T) {
 		t.Fatalf("unknown field: got %d %s", w.Code, w.Body.String())
 	}
 
-	// valid request
 	resp, out := postTelemetry(t, h, req)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("create: got %d %+v", resp.StatusCode, out)
@@ -101,7 +98,6 @@ func TestPostTelemetry_DuplicateDelayedReorderedMalformed(t *testing.T) {
 		t.Fatalf("missing id: %+v", out)
 	}
 
-	// duplicate same payload => 200 idempotent
 	resp2, out2 := postTelemetry(t, h, req)
 	if resp2.StatusCode != http.StatusOK {
 		t.Fatalf("duplicate: got %d %+v", resp2.StatusCode, out2)
@@ -110,7 +106,6 @@ func TestPostTelemetry_DuplicateDelayedReorderedMalformed(t *testing.T) {
 		t.Fatalf("duplicate id mismatch: %v vs %v", out2["id"], id)
 	}
 
-	// same nonce different payload => 409
 	req2 := req
 	t2 := testTelemetry(cell, 2)
 	p2, _ := json.Marshal(t2)
@@ -125,8 +120,6 @@ func TestPostTelemetry_DuplicateDelayedReorderedMalformed(t *testing.T) {
 		t.Fatalf("idempotency conflict: got %d", resp3.StatusCode)
 	}
 
-	// delayed/reordered: post earlier event time after later? Use different devices/nonces.
-	// Reordered arrival: submit t2 before t1 to service; both should persist if signed within window.
 	kp1 := mustKey(t, "dev-r1")
 	kp2 := mustKey(t, "dev-r2")
 	for _, k := range []*identity.KeyPair{kp1, kp2} {
@@ -146,7 +139,6 @@ func TestPostTelemetry_DuplicateDelayedReorderedMalformed(t *testing.T) {
 		t.Fatalf("reordered: %d %d", respA.StatusCode, respB.StatusCode)
 	}
 
-	// invalid H3
 	bad := testTelemetry("not-an-h3", 1)
 	nb, _ := identity.NewNonce()
 	respBad, _ := postTelemetry(t, h, signRequest(t, mustKeyForEnrolled(t, env, "dev-bad"), base, nb, bad))
@@ -154,7 +146,6 @@ func TestPostTelemetry_DuplicateDelayedReorderedMalformed(t *testing.T) {
 		t.Fatalf("invalid h3: got %d", respBad.StatusCode)
 	}
 
-	// GET reading
 	respG, outG := doJSON(t, h, http.MethodGet, "/telemetry/readings/"+id)
 	if respG.StatusCode != http.StatusOK || outG["id"] != id {
 		t.Fatalf("get reading: %d %+v", respG.StatusCode, outG)
@@ -164,7 +155,6 @@ func TestPostTelemetry_DuplicateDelayedReorderedMalformed(t *testing.T) {
 		t.Fatalf("get missing: %d", resp404.StatusCode)
 	}
 
-	// GET cell status
 	respC, outC := doJSON(t, h, http.MethodGet, "/cells/"+cell+"/status")
 	if respC.StatusCode != http.StatusOK {
 		t.Fatalf("cell status: %d %+v", respC.StatusCode, outC)
@@ -193,7 +183,6 @@ func TestPeerRetrievalSuppliesDBPeers(t *testing.T) {
 	base := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
 	vcfg := verifier.DefaultConfig()
 
-	// Insert 4 peer readings directly so DB-backed seeding sees them.
 	for i := 0; i < 4; i++ {
 		id := "dev-p" + string(rune('a'+i))
 		kp := mustKey(t, id)
@@ -202,7 +191,7 @@ func TestPeerRetrievalSuppliesDBPeers(t *testing.T) {
 		}
 		seedDevice(t, env.DB, kp.DeviceID(), "bldg-1", kp.PublicKey())
 		tel := testTelemetry(cell, 5.0)
-		tel.ClaimedLitres = 40.0 // 5mm effective with roof 10, runoff 0.8
+		tel.ClaimedLitres = 40.0
 		payload, _ := json.Marshal(tel)
 		hash := sha256Test(payload)
 		_, err := env.Repo.StoreReading(context.Background(), id, "n-"+id, base.Add(time.Duration(i)*time.Second), tel,
@@ -242,9 +231,8 @@ func TestEscrowExpiryAndRace(t *testing.T) {
 	base := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
 	ctx := context.Background()
 
-	// Create reading + escrow rows directly.
 	readingID := insertReadingRow(t, env.DB, "dev-e1", "bldg-1", base, testTelemetry(cell, 0), "k-e1")
-	escrowID := insertEscrowRow(t, env.DB, readingID, base.Add(-time.Minute)) // already expired
+	escrowID := insertEscrowRow(t, env.DB, readingID, base.Add(-time.Minute))
 
 	if err := env.Repo.ExpireEscrows(ctx, base); err != nil {
 		t.Fatal(err)
@@ -257,7 +245,6 @@ func TestEscrowExpiryAndRace(t *testing.T) {
 		t.Fatalf("expected expired: %+v", e)
 	}
 
-	// idempotent/re-run
 	if err := env.Repo.ExpireEscrows(ctx, base.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +253,6 @@ func TestEscrowExpiryAndRace(t *testing.T) {
 		t.Fatalf("state changed on rerun: %+v", e2)
 	}
 
-	// Race: expiry vs corroboration on a fresh pending escrow.
 	readingID2 := insertReadingRow(t, env.DB, "dev-e2", "bldg-1", base, testTelemetry(cell, 0), "k-e2")
 	expAt := base.Add(50 * time.Millisecond)
 	escrowID2 := insertEscrowRow(t, env.DB, readingID2, expAt)
@@ -310,7 +296,6 @@ func TestCrashAndRecovery(t *testing.T) {
 	base := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
 	ctx := context.Background()
 
-	// Transaction atomicity: failing StoreReading (bad building) leaves no partial rows.
 	vcfg := verifier.DefaultConfig()
 	tel := testTelemetry(cell, 1)
 	tel.BuildingID = "missing-building"
@@ -321,8 +306,6 @@ func TestCrashAndRecovery(t *testing.T) {
 	}
 	assertCount(t, env.DB, `SELECT count(*) FROM telemetry_reading WHERE idempotency_key='crash-k'`, 0)
 
-	// Recovery: pending expired escrow remains resolvable; a fresh repository
-	// view (simulating restart) must transition it deterministically.
 	readingID := insertReadingRow(t, env.DB, "dev-rec", "bldg-1", base, testTelemetry(cell, 0), "k-rec")
 	escrowID := insertEscrowRow(t, env.DB, readingID, base.Add(-time.Minute))
 	repo2 := &Repository{DB: env.DB}
@@ -344,11 +327,9 @@ func TestDurableRadarCorroboration(t *testing.T) {
 	base := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
 	vcfg := verifier.DefaultConfig()
 
-	// pending escrow from t0
 	readingID := insertReadingRow(t, env.DB, "dev-c1", "bldg-1", base, testTelemetry(cell, 0), "k-c1")
 	escrowID := insertEscrowRow(t, env.DB, readingID, base.Add(vcfg.EscrowTTL))
 
-	// corroborating reading arrives later with wet radar; StoreReading applies durable corroboration.
 	kp := mustKeyForEnrolled(t, env, "dev-c2")
 	later := base.Add(2 * time.Minute)
 	tel := testTelemetry(cell, 5.0)
@@ -370,7 +351,7 @@ func TestDurableRadarCorroboration(t *testing.T) {
 
 func insertReadingRow(t *testing.T, db *sql.DB, deviceID, buildingExt string, ts time.Time, tel Telemetry, key string) string {
 	t.Helper()
-	// ensure device/building exist
+
 	kp := mustKey(t, deviceID)
 	var pub []byte = kp.PublicKey()
 	_, _ = db.Exec(`INSERT INTO device (id,building_id,public_key) SELECT $1,b.id,$3 FROM building b WHERE b.external_id=$2 ON CONFLICT (id) DO NOTHING`, deviceID, buildingExt, pub)
@@ -421,8 +402,6 @@ type loadResult struct {
 	AllocMB    float64 `json:"alloc_mb"`
 }
 
-// --- Load test (Go benchmark-style harness writing results) ---
-
 func TestLoadService(t *testing.T) {
 	if os.Getenv("HYDROLEDGER_RUN_LOAD") == "" {
 		t.Skip("set HYDROLEDGER_RUN_LOAD=1 to run service load test")
@@ -437,7 +416,7 @@ func TestLoadService(t *testing.T) {
 
 	results := []loadResult{}
 	for _, devices := range []int{1, 4, 16} {
-		// fresh schema per run to avoid capacity/id collisions
+
 		resetSchema(t, tdb.DB)
 		seedBuilding(t, tdb.DB, "bldg-load", 1e12)
 		env = newTestEnv(t, tdb.DB)
@@ -497,7 +476,7 @@ func runLoad(t *testing.T, env *testEnv, h http.Handler, cell string, devices, p
 				resp, _ := postTelemetry(t, h, req)
 				dur := time.Since(t0)
 				if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
-					// contention/retry noise acceptable in load harness
+
 				}
 				mu.Lock()
 				latencies = append(latencies, dur)

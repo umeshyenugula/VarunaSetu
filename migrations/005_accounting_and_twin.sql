@@ -1,6 +1,3 @@
--- Phase 1 (cont.): Building water accounting, reconciliation, evidence provenance,
--- sensor health & maintenance, urban digital twin simulation, and city H3 aggregates.
-
 CREATE TABLE IF NOT EXISTS water_accounts (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     building_id uuid NOT NULL REFERENCES building(id),
@@ -145,7 +142,6 @@ CREATE TABLE IF NOT EXISTS simulation_events (
 
 CREATE INDEX IF NOT EXISTS simulation_events_run_time_idx ON simulation_events (run_id, sim_time);
 
--- Ground truth is strictly isolated from production telemetry verification APIs.
 CREATE TABLE IF NOT EXISTS simulation_ground_truth (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     run_id uuid NOT NULL REFERENCES simulation_runs(id) ON DELETE CASCADE,

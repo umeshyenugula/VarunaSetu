@@ -17,13 +17,12 @@ from typing import Dict, Iterable, List, Tuple
 
 import networkx as nx
 
-PRIORITY_WEIGHT = 10_000  # dominates typical distance costs
-
+PRIORITY_WEIGHT = 10_000
 
 @dataclass(frozen=True)
 class Supply:
     node_id: str
-    verified_litres: int  # from ACCEPT reading/stored volume
+    verified_litres: int
     accepted: bool = True
 
     def __post_init__(self) -> None:
@@ -32,12 +31,11 @@ class Supply:
         if not isinstance(self.verified_litres, int):
             raise TypeError("verified_litres must be integer litres")
 
-
 @dataclass(frozen=True)
 class Demand:
     node_id: str
     requested_litres: int
-    priority: int = 1  # 1 = highest
+    priority: int = 1
 
     def __post_init__(self) -> None:
         if self.requested_litres < 0:
@@ -47,20 +45,18 @@ class Demand:
         if not isinstance(self.requested_litres, int) or not isinstance(self.priority, int):
             raise TypeError("litres and priority must be integers")
 
-
 @dataclass(frozen=True)
 class Transfer:
     supply_id: str
     demand_id: str
     capacity_litres: int
-    cost: int  # distance/transfer cost units
+    cost: int
 
     def __post_init__(self) -> None:
         if self.capacity_litres < 0 or self.cost < 0:
             raise ValueError("capacity and cost must be >= 0")
         if not isinstance(self.capacity_litres, int) or not isinstance(self.cost, int):
             raise TypeError("capacity and cost must be integers")
-
 
 @dataclass
 class AllocationResult:
@@ -70,7 +66,6 @@ class AllocationResult:
     total_supplied: int
     total_delivered: int
     feasible: bool
-
 
 def allocate(supplies: Iterable[Supply], demands: Iterable[Demand], transfers: Iterable[Transfer]) -> AllocationResult:
     supplies = list(supplies)
@@ -126,19 +121,18 @@ def allocate(supplies: Iterable[Supply], demands: Iterable[Demand], transfers: I
         total_supplied=total_supplied, total_delivered=total_delivered, feasible=feasible,
     )
 
-
 def six_node_worked_example() -> Tuple[List[Supply], List[Demand], List[Transfer], AllocationResult]:
     """Six domain nodes: S1,S2 (supplies) + D1,D2,D3 (demands) + D4? No.
     Total 6 nodes = 2 supply buildings + 4 demand locations = 6, or simpler:
     S1,S2,S3 supplies? Better explicit: 3 supplies and 3 demands = 6 nodes.
     """
     supplies = [
-        Supply("S1", 50, accepted=True),   # ACCEPT, 50 L
-        Supply("S2", 30, accepted=True),   # ACCEPT, 30 L
-        Supply("S3", 20, accepted=False),  # not ACCEPT - excluded
+        Supply("S1", 50, accepted=True),
+        Supply("S2", 30, accepted=True),
+        Supply("S3", 20, accepted=False),
     ]
     demands = [
-        Demand("D1", 40, priority=1),  # highest priority
+        Demand("D1", 40, priority=1),
         Demand("D2", 35, priority=2),
         Demand("D3", 25, priority=2),
     ]
@@ -148,7 +142,7 @@ def six_node_worked_example() -> Tuple[List[Supply], List[Demand], List[Transfer
         Transfer("S2", "D1", capacity_litres=10, cost=5),
         Transfer("S2", "D2", capacity_litres=30, cost=1),
         Transfer("S2", "D3", capacity_litres=30, cost=2),
-        Transfer("S3", "D3", capacity_litres=20, cost=1),  # from non-ACCEPT, ignored
+        Transfer("S3", "D3", capacity_litres=20, cost=1),
     ]
     result = allocate(supplies, demands, transfers)
     return supplies, demands, transfers, result

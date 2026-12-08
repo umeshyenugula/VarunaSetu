@@ -28,11 +28,11 @@ var ScenarioLibrary = []ScenarioSpec{
 	{ID: "combined_full_platform_e2e", Name: "Combined: Full-Stack Building-to-City E2E", Category: "combined", Description: "Exercises all 4 water sources, tank accounting, WIS scoring, Rainwater Bank allocation, credits, and ground truth.", Steps: 6, BaseRainMM: 20.0, MunicipalFactor: 0.45},
 	{ID: "water_credit_issuance_transfer", Name: "Water Credit Issuance & Transfer", Category: "credits", Description: "Verified rainwater surplus earns water credits and transfers across participating buildings.", Steps: 4, BaseRainMM: 20.0, MunicipalFactor: 0.8},
 	{ID: "coordinated_manipulation", Name: "Coordinated Telemetry Manipulation", Category: "adversarial", Description: "Neighbouring devices submit mutually consistent false claims to test spatial consensus limits.", Steps: 4, BaseRainMM: 0.1, MunicipalFactor: 1.0},
-	// Preserved Phase 1 scenario IDs for backward compatibility
+
 	{ID: "tanker_discrepancy", Name: "Tanker Delivery Discrepancy", Category: "integrity", Description: "Tanker claims exceed receiving meter and tank-level delta, generating evidence-based discrepancies.", Steps: 4, BaseRainMM: 0, MunicipalFactor: 0.6},
 	{ID: "storage_reconciliation_failure", Name: "Storage Reconciliation Failure", Category: "accounting", Description: "Tank levels drop unexpectedly relative to recorded inflows and outflows.", Steps: 4, BaseRainMM: 0, MunicipalFactor: 1.0},
 	{ID: "city_water_stress", Name: "City-Wide Water Stress", Category: "city", Description: "Widespread municipal reduction drives up tanker and borewell dependency and draws down storage.", Steps: 6, BaseRainMM: 0, MunicipalFactor: 0.35},
-	// Additional Master Hardening scenarios (covering full 30-scenario matrix)
+
 	{ID: "normal_monsoon_rainfall", Name: "Normal Monsoon Rainfall", Category: "weather", Description: "Steady monsoon rainfall across all cells with calibrated RWH capture.", Steps: 5, BaseRainMM: 16.0, MunicipalFactor: 1.0},
 	{ID: "radar_outage", Name: "Radar Outage", Category: "weather", Description: "Independent radar feed unavailable; escrow and gauge corroboration handle ambiguity.", Steps: 4, BaseRainMM: 14.0, MunicipalFactor: 1.0},
 	{ID: "radar_spoofing", Name: "Radar Spoofing Attempt", Category: "adversarial", Description: "Device claims wet radar while server-controlled reference rainfall is dry.", Steps: 4, BaseRainMM: 0.0, MunicipalFactor: 1.0},

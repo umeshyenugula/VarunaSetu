@@ -37,11 +37,11 @@ func TestHorizontalCylinderIsNonlinear(t *testing.T) {
 		RadiusM:        ptr(1.0),
 		LengthM:        ptr(4.0),
 	}
-	volHalf, _, err := tk.LevelToVolumeLitres(1.0) // exactly half-full (R=1m)
+	volHalf, _, err := tk.LevelToVolumeLitres(1.0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	volQuarter, _, err := tk.LevelToVolumeLitres(0.5) // quarter height is NOT half of half-volume
+	volQuarter, _, err := tk.LevelToVolumeLitres(0.5)
 	if err != nil {
 		t.Fatal(err)
 	}

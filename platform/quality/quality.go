@@ -1,5 +1,3 @@
-// Package quality manages sensor-screened and laboratory-confirmed water
-// quality evidence and enforces potable vs non-potable sharing policies.
 package quality
 
 import "time"
@@ -25,14 +23,11 @@ type QualityReading struct {
 }
 
 type PolicyDecision struct {
-	Classification string   `json:"classification"` // POTABLE | NON_POTABLE_RWH | TREATED_GREYWATER | RESTRICTED
-	EligiblePotable bool    `json:"eligible_potable"`
-	ReasonCodes    []string `json:"reason_codes"`
+	Classification  string   `json:"classification"`
+	EligiblePotable bool     `json:"eligible_potable"`
+	ReasonCodes     []string `json:"reason_codes"`
 }
 
-// EvaluatePolicy classifies water quality without ever assuming water is potable
-// merely because its volume is verified. Potable classification requires
-// laboratory confirmation in addition to parameter bounds.
 func EvaluatePolicy(q QualityReading) PolicyDecision {
 	var reasons []string
 	if q.PH < 6.5 || q.PH > 8.5 {

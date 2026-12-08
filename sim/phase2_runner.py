@@ -23,10 +23,8 @@ from typing import Sequence
 ROOT = Path(__file__).resolve().parent.parent
 PHASE2 = ROOT / "docs" / "results" / "phase2"
 
-
 def _banner(title: str) -> None:
     print(f"\n{'=' * 72}\n{title}\n{'=' * 72}", flush=True)
-
 
 def _run(cmd: list[str], *, cwd: Path | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:
     print("+", " ".join(cmd), flush=True)
@@ -35,13 +33,10 @@ def _run(cmd: list[str], *, cwd: Path | None = None, check: bool = True) -> subp
         raise RuntimeError(f"command failed ({proc.returncode}): {' '.join(cmd)}")
     return proc
 
-
 def task1_ablation_reproduction(*, skip_full: bool = False) -> None:
     _banner("Task 1 — Ablation integration / historical reproduction report")
-    # Do not modify the experiment. Reproduce using the existing Phase 0B engine.
     if not skip_full:
         _run([sys.executable, "sim/ablation_experiment.py", "--output-dir", "docs/results"])
-    # Write an explicit reproduction report.
     out = PHASE2 / "ablation"
     out.mkdir(parents=True, exist_ok=True)
     historical = {
@@ -109,18 +104,15 @@ def task1_ablation_reproduction(*, skip_full: bool = False) -> None:
     (out / "ABLATION_REPRODUCTION.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {out / 'ABLATION_REPRODUCTION.md'}")
 
-
 def task2_three_state(events: int = 20_000, seeds: str = "1,2,3,4,5") -> None:
     _banner("Task 2 — Three-state policy evaluation")
     _run([sys.executable, "-m", "sim.three_state_eval", "--output-dir", "docs/results/phase2/three_state",
           "--events", str(events), "--seeds", seeds])
 
-
 def task3_adversarial(trials: int = 120, seeds: str = "1,2,3,4,5") -> None:
     _banner("Task 3 — Adversarial simulation")
     _run([sys.executable, "-m", "sim.adversarial", "--output-dir", "docs/results/phase2/adversarial",
           "--trials", str(trials), "--seeds", seeds])
-
 
 def task4_rainfall(*, offline: bool = False) -> None:
     _banner("Task 4 — Rainfall archive retrieval")
@@ -137,26 +129,21 @@ def task4_rainfall(*, offline: bool = False) -> None:
         else:
             print("WARNING: rainfall retrieval unavailable and no cache exists; replay will use labeled synthetic fallback.", file=sys.stderr)
 
-
 def task5_replay(seeds: str = "1,2,3,4,5") -> None:
     _banner("Task 5 — Rainfall replay")
     _run([sys.executable, "-m", "sim.rainfall_replay",
           "--archive-csv", "docs/results/phase2/rainfall/open_meteo_archive_hourly.csv",
           "--output-dir", "docs/results/phase2/replay", "--seeds", seeds])
 
-
 def task6_consistency() -> None:
     _banner("Task 6 — Go/Python consistency")
     _run([sys.executable, "-m", "sim.consistency", "--output-dir", "docs/results/phase2/consistency"], check=False)
-    # consistency.py returns 0 for PASS/SKIP-unavailable and 1 for mismatch/fail; treat mismatch as failure.
-    # The subprocess above used check=False so we can inspect.
     res = PHASE2 / "consistency" / "consistency_result.json"
     if res.exists():
         data = json.loads(res.read_text(encoding="utf-8"))
         print(f"consistency status={data.get('status')} mismatches={len(data.get('mismatches', []))}")
         if data.get("status") == "FAIL" and data.get("mismatches"):
             raise RuntimeError("Go/Python consistency mismatches detected")
-
 
 def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Run HydroLedger Phase 2 pipeline.")
@@ -179,7 +166,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     _banner(f"Phase 2 complete in {time.time()-t0:.1f}s")
     print(f"Results: {PHASE2}")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

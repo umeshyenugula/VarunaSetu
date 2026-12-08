@@ -21,9 +21,6 @@ import (
 	"hydroledger-prototype/platform/tanks"
 )
 
-// seedDemo100 creates up to 100 valid demonstrative buildings across Hyderabad
-// H3 cells with sources, calibrated tanks, devices, water accounts, WIS scores,
-// and Rainwater Bank participants/surplus/demand, persisting to PostgreSQL when DB != nil.
 func (h *Handler) seedDemo100(w http.ResponseWriter, r *http.Request) {
 	p, err := h.principal(r)
 	if err != nil {
@@ -87,15 +84,25 @@ func (h *Handler) seedDemo100(w http.ResponseWriter, r *http.Request) {
 
 	for i := 1; i <= target; i++ {
 		extID := fmt.Sprintf("HYD-BLDG-%03d", i)
-		already := false
+		var existingBldg *buildings.Building
 		for _, existing := range h.Store.buildings {
 			if existing.ExternalID == extID {
-				already = true
+				copyB := existing
+				existingBldg = &copyB
 				break
 			}
 		}
-		if already {
-			continue
+		hasSources := false
+		if existingBldg != nil {
+			for _, s := range h.Store.sources {
+				if s.BuildingID == existingBldg.ID {
+					hasSources = true
+					break
+				}
+			}
+			if hasSources {
+				continue
+			}
 		}
 
 		cell := cells[(i-1)%len(cells)]
@@ -104,35 +111,45 @@ func (h *Handler) seedDemo100(w http.ResponseWriter, r *http.Request) {
 		roofM2 := 180.0 + float64((i%8)*75)
 		capL := 15000.0 + float64((i%5)*10000)
 		bID := newUUID()
+		var b buildings.Building
+		if existingBldg != nil {
+			b = *existingBldg
+			bID = b.ID
+			if b.CapacityLitres > 0 {
+				capL = b.CapacityLitres
+			}
+			if b.RoofAreaM2 > 0 {
+				roofM2 = b.RoofAreaM2
+			}
+		} else {
+			b = buildings.Building{
+				ID:              bID,
+				ExternalID:      extID,
+				OrganisationID:  orgID,
+				Name:            fmt.Sprintf("Hyderabad Block %03d (%s)", i, cats[i%len(cats)]),
+				Category:        cats[i%len(cats)],
+				Address:         fmt.Sprintf("Plot %d, HITEC-Madhapur Ward %d, Hyderabad", i, (i%6)+1),
+				Latitude:        &lat,
+				Longitude:       &lng,
+				H3Index:         cell,
+				RoofAreaM2:      roofM2,
+				RoofSurfaceType: "concrete",
+				RunoffCoeff:     0.85,
+				CapacityLitres:  capL,
+				CreatedAt:       now,
+				UpdatedAt:       now,
+			}
+			h.Store.buildings[bID] = b
+			createdBuildings++
 
-		b := buildings.Building{
-			ID:              bID,
-			ExternalID:      extID,
-			OrganisationID:  orgID,
-			Name:            fmt.Sprintf("Hyderabad Block %03d (%s)", i, cats[i%len(cats)]),
-			Category:        cats[i%len(cats)],
-			Address:         fmt.Sprintf("Plot %d, HITEC-Madhapur Ward %d, Hyderabad", i, (i%6)+1),
-			Latitude:        &lat,
-			Longitude:       &lng,
-			H3Index:         cell,
-			RoofAreaM2:      roofM2,
-			RoofSurfaceType: "concrete",
-			RunoffCoeff:     0.85,
-			CapacityLitres:  capL,
-			CreatedAt:       now,
-			UpdatedAt:       now,
+			if h.Store.DB != nil {
+				_, _ = h.Store.DB.ExecContext(r.Context(),
+					`INSERT INTO building (id, external_id, organisation_id, name, category, address, h3_index, roof_area_m2, roof_surface_type, runoff_coeff, capacity_litres, created_at, updated_at)
+					 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (external_id) DO NOTHING`,
+					b.ID, b.ExternalID, orgID, b.Name, string(b.Category), b.Address, b.H3Index, b.RoofAreaM2, b.RoofSurfaceType, b.RunoffCoeff, b.CapacityLitres, now, now)
+			}
 		}
-		h.Store.buildings[bID] = b
-		createdBuildings++
 
-		if h.Store.DB != nil {
-			_, _ = h.Store.DB.ExecContext(r.Context(),
-				`INSERT INTO building (id, external_id, organisation_id, name, category, address, h3_index, roof_area_m2, roof_surface_type, runoff_coeff, capacity_litres, created_at, updated_at)
-				 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (external_id) DO NOTHING`,
-				b.ID, b.ExternalID, orgID, b.Name, string(b.Category), b.Address, b.H3Index, b.RoofAreaM2, b.RoofSurfaceType, b.RunoffCoeff, b.CapacityLitres, now, now)
-		}
-
-		// Register 4 sources
 		srcTypes := []sources.SourceType{sources.SourceMunicipal, sources.SourceBorewell, sources.SourceTanker, sources.SourceRainwater}
 		var rwhSrcID string
 		for _, st := range srcTypes {
@@ -143,12 +160,17 @@ func (h *Handler) seedDemo100(w http.ResponseWriter, r *http.Request) {
 				Active: true, CreatedAt: now, UpdatedAt: now,
 			}
 			h.Store.sources[sID] = ws
+			if h.Store.DB != nil {
+				_, _ = h.Store.DB.ExecContext(r.Context(),
+					`INSERT INTO water_sources (id, building_id, organisation_id, source_type, name, measurement_boundary, active, created_at, updated_at)
+					 VALUES ($1,$2,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
+					ws.ID, ws.BuildingID, ws.OrganisationID, string(ws.SourceType), ws.Name, ws.MeasurementBoundary, ws.Active, ws.CreatedAt, ws.UpdatedAt)
+			}
 			if st == sources.SourceRainwater {
 				rwhSrcID = sID
 			}
 		}
 
-		// Register UG Sump + OH Tank
 		lenM, widM, hM := 4.0, 2.5, capL/10000.0
 		tkID := newUUID()
 		tk := tanks.Tank{
@@ -157,8 +179,13 @@ func (h *Handler) seedDemo100(w http.ResponseWriter, r *http.Request) {
 			CapacityLitres: capL, LengthM: &lenM, WidthM: &widM, HeightM: &hM, Active: true, CreatedAt: now, UpdatedAt: now,
 		}
 		h.Store.tanks[tkID] = tk
+		if h.Store.DB != nil {
+			_, _ = h.Store.DB.ExecContext(r.Context(),
+				`INSERT INTO tanks (id, building_id, organisation_id, name, category, geometry_type, capacity_litres, length_m, width_m, height_m, active, created_at, updated_at)
+				 VALUES ($1,$2,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (id) DO NOTHING`,
+				tk.ID, tk.BuildingID, tk.OrganisationID, tk.Name, string(tk.Category), string(tk.GeometryType), tk.CapacityLitres, tk.LengthM, tk.WidthM, tk.HeightM, tk.Active, tk.CreatedAt, tk.UpdatedAt)
+		}
 
-		// Enroll device
 		pub, _, _ := ed25519.GenerateKey(nil)
 		devID := fmt.Sprintf("dev-hyd-%03d", i)
 		h.Store.devices[devID] = sensors.DeviceRecord{
@@ -180,7 +207,6 @@ func (h *Handler) seedDemo100(w http.ResponseWriter, r *http.Request) {
 				devID, bID, pub, now)
 		}
 
-		// Synthetic demonstrative inflows, storage, and accounting
 		muniL := 1800.0 + float64((i%4)*400)
 		boreL := 600.0 + float64((i%3)*300)
 		rwhL := roofM2 * 14.0 * 0.85
@@ -231,7 +257,6 @@ func (h *Handler) seedDemo100(w http.ResponseWriter, r *http.Request) {
 		wardID := fmt.Sprintf("ward-%d", (i%6)+1)
 		_, _ = h.computeBuildingWISLocked(bID, wardID, i%7 == 0)
 
-		// Rainwater Bank participant + Surplus / Demand discovery
 		part := bank.Participant{
 			ID: newUUID(), BuildingID: bID, OrganisationID: orgID, WardID: wardID,
 			ParticipantType: string(b.Category), AllowSurplusSharing: i%2 == 1,
@@ -249,7 +274,6 @@ func (h *Handler) seedDemo100(w http.ResponseWriter, r *http.Request) {
 			})
 			surplusCount++
 
-			// Issue simulated verified water credits for eligible surplus
 			_, _ = h.Store.creditLedger.Issue(newUUID(), credits.IssueRequest{
 				BuildingID: bID, OrganisationID: orgID, WardID: wardID,
 				QuantityKL: elig / 1000.0, EvidenceRef: "seed-credit:" + extID,

@@ -7,28 +7,24 @@ import (
 	"time"
 )
 
-// Check inspects a finished run and says whether the system behaved as the
-// scenario promises.
 type Check func(*Result) CheckResult
 
-// Scenario is one scripted situation in the virtual city.
 type Scenario struct {
 	ID         string
 	Title      string
 	Tagline    string
-	Situation  string // what is happening, in plain English
-	Existing   string // how simple validators fare
-	Varuna     string // what VarunaSetu does
-	Limitation bool   // a documented limit: the attack is expected to succeed
+	Situation  string
+	Existing   string
+	Varuna     string
+	Limitation bool
 	Duration   time.Duration
 	Weather    *Weather
 	Rules      []Rule
 	Probes     []Probe
-	Focus      []string // cells to highlight on the map
+	Focus      []string
 	Checks     []Check
 }
 
-// Meta is the scenario description sent to the UI.
 func (s *Scenario) Meta() map[string]any {
 	return map[string]any{
 		"id": s.ID, "title": s.Title, "tagline": s.Tagline, "situation": s.Situation,
@@ -36,8 +32,6 @@ func (s *Scenario) Meta() map[string]any {
 		"durationMin": s.Duration.Minutes(), "focus": s.Focus,
 	}
 }
-
-// ---- helpers --------------------------------------------------------------
 
 func min(n int) time.Duration { return time.Duration(n) * time.Minute }
 
@@ -63,9 +57,6 @@ func inCells(cells ...string) func(*Outcome) bool {
 
 func fraudOnly(o *Outcome) bool { return o.Fraud }
 
-// heavy selects readings where the true rain is large enough for an inflated
-// claim to stand out from the verifier's tolerance (small absolute inflations
-// in light rain are inside it and are also worth little).
 func heavy(o *Outcome) bool      { return o.TruthMM >= 1.5 }
 func honestOnly(o *Outcome) bool { return !o.Fraud }
 
@@ -95,7 +86,6 @@ func and(fs ...func(*Outcome) bool) func(*Outcome) bool {
 	}
 }
 
-// atLeast builds a check "at least frac of the matching readings satisfy g".
 func atLeast(name string, f, g func(*Outcome) bool, frac float64) Check {
 	return func(res *Result) CheckResult {
 		n, of := count(res, f, g)
@@ -104,7 +94,6 @@ func atLeast(name string, f, g func(*Outcome) bool, frac float64) Check {
 	}
 }
 
-// atMost builds a check "at most frac of the matching readings satisfy g".
 func atMost(name string, f, g func(*Outcome) bool, frac float64) Check {
 	return func(res *Result) CheckResult {
 		n, of := count(res, f, g)
@@ -139,9 +128,6 @@ func cellWith(w *World, ring, minDev int, skip map[string]bool) string {
 	return ""
 }
 
-// ---- catalogue -------------------------------------------------------------
-
-// Scenarios returns the demo catalogue for a world, in presentation order.
 func Scenarios(w *World) []*Scenario {
 	return []*Scenario{
 		sNormal(w), sInflate(w), sRadarBlind(w), sRadarRecovers(w), sSameEvidence(w), sSparse(w), sHardening(w),
@@ -149,7 +135,6 @@ func Scenarios(w *World) []*Scenario {
 	}
 }
 
-// Find returns the scenario with the given id.
 func Find(w *World, id string) *Scenario {
 	for _, s := range Scenarios(w) {
 		if s.ID == id {
@@ -242,8 +227,7 @@ func sRadarBlind(w *World) *Scenario {
 func sRadarRecovers(w *World) *Scenario {
 	cell := cellWith(w, 1, 7, nil)
 	c := w.Cells[cell]
-	// A tight storm: it rains hard over this one cell, but its neighbours stay
-	// below the 2 mm "raining" threshold, so only the radar can confirm it.
+
 	wx := &Weather{
 		Storms: []Storm{{Name: "Tight convective cell", X0: c.X, Y0: c.Y, SigmaM: 190, PeakMMh: 60, Start: 0, End: min(90), RampDur: min(40)}},
 		Faults: []RadarFault{{Cells: cellSet(cell), From: 0, To: min(36), Mode: RadarDry}},
@@ -269,15 +253,14 @@ func sRadarRecovers(w *World) *Scenario {
 }
 
 func sSameEvidence(w *World) *Scenario {
-	// The real storm sits over the westernmost first-ring cell and the staged
-	// claim is made in the easternmost outer cell, far beyond the storm's reach.
+
 	west := w.Ring(1)[0]
 	for _, id := range w.Ring(1) {
 		if w.Cells[id].X < w.Cells[west].X {
 			west = id
 		}
 	}
-	// remote cell on the far side of the city from the storm
+
 	fake := ""
 	best := -1.0
 	for _, id := range w.Ring(3) {
@@ -288,7 +271,7 @@ func sSameEvidence(w *World) *Scenario {
 	}
 	wx := &Weather{
 		Storms: []Storm{stormAt("Real storm over the west", w.Cells[west], 48, 0, min(90), 450)},
-		Faults: []RadarFault{{Cells: nil, From: 0, To: min(120), Mode: RadarDry}}, // whole-city radar outage
+		Faults: []RadarFault{{Cells: nil, From: 0, To: min(120), Mode: RadarDry}},
 	}
 	return &Scenario{
 		ID: "same-evidence", Title: "Same evidence, opposite truth", Tagline: "The H3 neighbourhood tells a real storm from a staged one",
@@ -491,8 +474,7 @@ func sOnset(w *World) *Scenario {
 func sCityDay(w *World) *Scenario {
 	core := w.CenterCell
 	r1 := w.Ring(1)
-	// The staged claim is made far from the storm's west-east track (the
-	// northernmost / southernmost outer cell), so no real rain borders it.
+
 	fakeCell := ""
 	best := -1.0
 	for _, id := range w.Ring(3) {
@@ -556,7 +538,6 @@ func sCityDay(w *World) *Scenario {
 	}
 }
 
-// SortedReasons returns reason codes by descending count (for reports).
 func SortedReasons(m map[string]int) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {

@@ -10,13 +10,13 @@ import (
 func TestEvaluate_Decisions(t *testing.T) {
 	tests := []struct {
 		name       string
-		radar      float64   // radar for the peers and the claimant
-		peers      []float64 // depths already reported by distinct other devices
+		radar      float64
+		peers      []float64
 		claimMM    float64
 		wantState  State
 		wantReason Reason
 		wantPeers  int
-		wantZHigh  bool // ZScore must exceed the outlier threshold
+		wantZHigh  bool
 	}{
 		{
 			name:  "enough peers and radar agree -> accept",
@@ -128,7 +128,7 @@ func TestEvaluate_Decisions(t *testing.T) {
 }
 
 func TestEvaluate_PhysicalBoundBoundary(t *testing.T) {
-	// With radar 0, R_max is exactly 2.0 mm (Beta), so equality is testable.
+
 	tests := []struct {
 		name       string
 		peers      []float64
@@ -157,8 +157,7 @@ func TestEvaluate_PhysicalBoundBoundary(t *testing.T) {
 }
 
 func TestEvaluate_RadarBoundary(t *testing.T) {
-	// Peers are coherent and report ~8 mm. Radar exactly 0.5 mm is still "dry"
-	// (escrow); anything above is not, so the 8 mm claim breaks the bound.
+
 	tests := []struct {
 		name       string
 		radar      float64
@@ -184,9 +183,9 @@ func TestEvaluate_RadarBoundary(t *testing.T) {
 func TestEvaluate_PeerEligibility(t *testing.T) {
 	type peer struct {
 		device string
-		age    time.Duration // reading time minus peer time; negative = peer is newer
+		age    time.Duration
 	}
-	const radar, mm = 5.0, 4.0 // R_max = 7.75, so every claim here is within the bound
+	const radar, mm = 5.0, 4.0
 	tests := []struct {
 		name       string
 		peers      []peer
@@ -332,11 +331,11 @@ func TestEvaluate_Capacity(t *testing.T) {
 }
 
 func TestEvaluate_CapacityCheckPrecedesPeerRules(t *testing.T) {
-	// Peers and radar would let this through, but the tank cannot hold it.
+
 	v := newVerifier(t)
 	seed(v, "A", "p", t0, 5, 4, 4, 4, 4)
 	r := rd("me", "A", t0, 4, 5)
-	r.StoredLitres, r.CapacityLitres = 450, 500 // 400 L claimed, 50 L free
+	r.StoredLitres, r.CapacityLitres = 450, 500
 	got := v.Evaluate(r)
 	if got.State != StateQuarantine || got.Reason != ReasonCapacityExceeded {
 		t.Errorf("got %s/%s, want QUARANTINE/STORAGE_OR_CATCHMENT_CAPACITY_EXCEEDED", got.State, got.Reason)
@@ -344,8 +343,7 @@ func TestEvaluate_CapacityCheckPrecedesPeerRules(t *testing.T) {
 }
 
 func TestEvaluate_RobustScore(t *testing.T) {
-	// Peers 1,2,3,4: M = 2.5, deviations 1.5,.5,.5,1.5 so MAD = 1.0.
-	// R_obs = 5 -> Z = 0.6745*|5-2.5|/(1.0+0.15).
+
 	v := newVerifier(t)
 	seed(v, "A", "p", t0, 10, 1, 2, 3, 4)
 	got := v.Evaluate(rd("me", "A", t0, 5, 10))
@@ -362,8 +360,7 @@ func TestEvaluate_RobustScore(t *testing.T) {
 }
 
 func TestEvaluate_OutlierThresholdIsStrict(t *testing.T) {
-	// Peers 0,0,0,0: M=0, MAD=0, so Z = 0.6745*x/0.15. Z == 3.5 needs
-	// x = 3.5*0.15/0.6745; test just below and just above that depth.
+
 	edge := 3.5 * 0.15 / 0.6745
 	for _, tc := range []struct {
 		name   string
@@ -385,8 +382,7 @@ func TestEvaluate_OutlierThresholdIsStrict(t *testing.T) {
 }
 
 func TestEvaluate_OutlierThresholdExactEquality(t *testing.T) {
-	// With ZScale=1 and MADFloorMM=1, peers at 0 give Z = |R_obs|/1 exactly, so a
-	// claim of 3.5 mm lands on Z == 3.5, which is not an outlier (Z must exceed it).
+
 	tests := []struct {
 		name   string
 		mm     float64
@@ -416,7 +412,7 @@ func TestMedianSorted(t *testing.T) {
 		{[]float64{1, 3}, 2},
 		{[]float64{1, 2, 9}, 2},
 		{[]float64{1, 2, 4, 9}, 3},
-		{[]float64{math.MaxFloat64, math.MaxFloat64}, math.MaxFloat64}, // no overflow
+		{[]float64{math.MaxFloat64, math.MaxFloat64}, math.MaxFloat64},
 	}
 	for i, tc := range tests {
 		t.Run(fmt.Sprint(i), func(t *testing.T) {
@@ -525,7 +521,7 @@ func TestConfig(t *testing.T) {
 		})
 	}
 	t.Run("config values are honoured", func(t *testing.T) {
-		// Raising MinPeers to 5 turns four peers into "too few".
+
 		v := newVerifier(t, func(c *Config) { c.MinPeers = 5 })
 		seed(v, "A", "p", t0, 5, 4, 4, 4, 4)
 		got := v.Evaluate(rd("me", "A", t0, 4, 5))

@@ -3,13 +3,11 @@ package sensors
 import "math"
 
 type Diagnosis struct {
-	AnomalyDetected bool     `json:"anomaly_detected"`
-	ReasonCodes     []string `json:"reason_codes"`
+	AnomalyDetected bool         `json:"anomaly_detected"`
+	ReasonCodes     []string     `json:"reason_codes"`
 	Recommended     HealthStatus `json:"recommended_status"`
 }
 
-// DiagnoseSeries checks a chronological slice of sensor values for stuck
-// readings, sudden jumps, out-of-range values, and impossible rates of change.
 func DiagnoseSeries(values []float64, minVal, maxVal, maxStepDelta float64, calExpired bool) Diagnosis {
 	var reasons []string
 	status := HealthHealthy

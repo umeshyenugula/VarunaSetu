@@ -35,19 +35,17 @@ func NewHandler(store *Store, requireAuth bool, now func() time.Time) *Handler {
 func (h *Handler) now() time.Time { return h.Now().UTC() }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
-	// Organisations & Memberships
+
 	mux.HandleFunc("POST /api/v1/organisations", h.createOrganisation)
 	mux.HandleFunc("GET /api/v1/organisations", h.listOrganisations)
 	mux.HandleFunc("POST /api/v1/organisations/{org_id}/memberships", h.createMembership)
 
-	// Buildings
 	mux.HandleFunc("POST /api/v1/buildings", h.createBuilding)
 	mux.HandleFunc("GET /api/v1/buildings", h.listBuildings)
 	mux.HandleFunc("GET /api/v1/buildings/{building_id}", h.getBuilding)
 	mux.HandleFunc("PATCH /api/v1/buildings/{building_id}", h.updateBuilding)
 	mux.HandleFunc("POST /api/v1/buildings/{building_id}/archive", h.archiveBuilding)
 
-	// Water sources, meters, measurements, tanker deliveries
 	mux.HandleFunc("POST /api/v1/buildings/{building_id}/sources", h.createSource)
 	mux.HandleFunc("GET /api/v1/buildings/{building_id}/sources", h.listBuildingSources)
 	mux.HandleFunc("GET /api/v1/water-sources", h.listAllSources)
@@ -57,18 +55,15 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/buildings/{building_id}/tanker-deliveries", h.recordTankerDelivery)
 	mux.HandleFunc("GET /api/v1/buildings/{building_id}/tanker-deliveries", h.listTankerDeliveries)
 
-	// Tanks & levels
 	mux.HandleFunc("POST /api/v1/buildings/{building_id}/tanks", h.createTank)
 	mux.HandleFunc("GET /api/v1/buildings/{building_id}/tanks", h.listBuildingTanks)
 	mux.HandleFunc("POST /api/v1/tanks/{tank_id}/levels", h.recordTankLevel)
 	mux.HandleFunc("GET /api/v1/tanks/{tank_id}/levels", h.listTankLevels)
 
-	// Consumption & Water Accounting
 	mux.HandleFunc("POST /api/v1/buildings/{building_id}/consumption", h.recordConsumption)
 	mux.HandleFunc("POST /api/v1/buildings/{building_id}/reconciliation", h.reconcileBuilding)
 	mux.HandleFunc("GET /api/v1/buildings/{building_id}/water-account", h.getWaterAccounts)
 
-	// Verification evidence & Devices / Sensor Health / Maintenance
 	mux.HandleFunc("GET /api/v1/verification", h.listVerificationEvidence)
 	mux.HandleFunc("POST /api/v1/devices", h.enrollDevice)
 	mux.HandleFunc("GET /api/v1/devices", h.listDevices)
@@ -78,7 +73,6 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/maintenance", h.createMaintenance)
 	mux.HandleFunc("GET /api/v1/maintenance", h.listMaintenance)
 
-	// Digital Twin, Scenarios, Ground Truth Evaluator
 	mux.HandleFunc("GET /api/v1/scenarios", h.listScenarios)
 	mux.HandleFunc("POST /api/v1/simulation/start", h.simStart)
 	mux.HandleFunc("POST /api/v1/simulation/pause", h.simPause)
@@ -91,18 +85,17 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/simulation/evaluations", h.simListEvaluations)
 	mux.HandleFunc("GET /api/v1/simulation/ground-truth", h.simGroundTruth)
 
-	// City Intelligence & Reports
 	mux.HandleFunc("GET /api/v1/city/overview", h.cityOverview)
 	mux.HandleFunc("GET /api/v1/city/water-intelligence", h.cityWaterIntelligence)
 	mux.HandleFunc("GET /api/v1/city/h3/{resolution}", h.cityH3Aggregation)
 	mux.HandleFunc("GET /api/v1/reports/building/{building_id}", h.buildingReport)
 
-	// Phase 2: WIS, Spatial Allocation, Water Credit Ledger, Rainwater Bank
 	h.registerPhase2Routes(mux)
-	// Hardening: Rainfall, Reputation, Quality, Witness, Lineage, KPIs, Ops
+
 	h.registerHardeningRoutes(mux)
-	// Demonstrative 100-building & Rainwater Bank seed
+
 	mux.HandleFunc("POST /api/v1/demo/seed", h.seedDemo100)
+	h.registerMetricsMLRoutes(mux)
 }
 
 func (h *Handler) principal(r *http.Request) (auth.Principal, error) {
@@ -121,7 +114,7 @@ func (h *Handler) principal(r *http.Request) (auth.Principal, error) {
 		return auth.Principal{}, auth.ErrUnauthenticated
 	}
 	if !h.RequireAuth {
-		// Explicit local/dashboard read-only or dev principal when auth is not enforced.
+
 		org := strings.TrimSpace(r.Header.Get("X-Org-ID"))
 		role := auth.Role(strings.TrimSpace(r.Header.Get("X-Role")))
 		if role != "" && auth.IsValidRole(role) {
@@ -480,6 +473,12 @@ func (h *Handler) createSource(w http.ResponseWriter, r *http.Request) {
 	src.CreatedAt = now
 	src.UpdatedAt = now
 	h.Store.sources[src.ID] = src
+	if h.Store.DB != nil {
+		_, _ = h.Store.DB.ExecContext(r.Context(),
+			`INSERT INTO water_sources (id, building_id, organisation_id, source_type, name, measurement_boundary, active, created_at, updated_at)
+			 VALUES ($1,$2,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
+			src.ID, src.BuildingID, src.OrganisationID, string(src.SourceType), src.Name, src.MeasurementBoundary, src.Active, src.CreatedAt, src.UpdatedAt)
+	}
 	writeJSON(w, http.StatusCreated, src)
 }
 
@@ -770,7 +769,6 @@ func (h *Handler) recordTankerDelivery(w http.ResponseWriter, r *http.Request) {
 	td.CreatedAt = now
 	h.Store.deliveries = append(h.Store.deliveries, td)
 
-	// Record accepted/provisional tanker inflow in source measurements for accounting
 	if td.WaterSourceID != "" {
 		acceptedVol := td.ClaimedLitres
 		if td.MeasuredLitres != nil {
@@ -865,6 +863,12 @@ func (h *Handler) createTank(w http.ResponseWriter, r *http.Request) {
 	tk.CreatedAt = now
 	tk.UpdatedAt = now
 	h.Store.tanks[tk.ID] = tk
+	if h.Store.DB != nil {
+		_, _ = h.Store.DB.ExecContext(r.Context(),
+			`INSERT INTO tanks (id, building_id, organisation_id, name, category, geometry_type, capacity_litres, length_m, width_m, height_m, radius_m, active, created_at, updated_at)
+			 VALUES ($1,$2,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (id) DO NOTHING`,
+			tk.ID, tk.BuildingID, tk.OrganisationID, tk.Name, string(tk.Category), string(tk.GeometryType), tk.CapacityLitres, tk.LengthM, tk.WidthM, tk.HeightM, tk.RadiusM, tk.Active, tk.CreatedAt, tk.UpdatedAt)
+	}
 	writeJSON(w, http.StatusCreated, tk)
 }
 
@@ -1096,7 +1100,6 @@ func (h *Handler) reconcileBuilding(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Compute opening and closing storage from tank level readings per tank
 	var openStorage, closeStorage, overflowL float64
 	var hasOpen, hasClose bool
 	for _, tk := range h.Store.tanks {

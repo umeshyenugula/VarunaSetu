@@ -1,7 +1,3 @@
--- Phase 2 Expansion: Water Independence Score (WIS), Spatial-Graph Water Allocation,
--- Verifiable Water Credit Ledger (separate from audit_ledger_entry), and Rainwater Bank.
-
--- 1. Water Independence & Resilience Score (WIS)
 CREATE TABLE IF NOT EXISTS water_independence_model_versions (
     version text PRIMARY KEY,
     weights jsonb NOT NULL,
@@ -42,7 +38,6 @@ CREATE TABLE IF NOT EXISTS water_independence_components (
     notes text NOT NULL DEFAULT ''
 );
 
--- 2. Spatial-Graph Water Allocation
 CREATE TABLE IF NOT EXISTS allocation_nodes (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     building_id uuid REFERENCES building(id),
@@ -118,7 +113,6 @@ CREATE TABLE IF NOT EXISTS allocation_approvals (
     decided_at timestamptz NOT NULL DEFAULT now()
 );
 
--- 3. Verifiable Water Credit Ledger (strictly separate from audit_ledger_entry)
 CREATE TABLE IF NOT EXISTS water_credit_accounts (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     building_id uuid NOT NULL UNIQUE REFERENCES building(id),
@@ -155,7 +149,6 @@ CREATE TABLE IF NOT EXISTS water_credit_transactions (
 
 CREATE INDEX IF NOT EXISTS credit_tx_seq_idx ON water_credit_transactions (seq DESC);
 
--- 4. Operational Rainwater Bank
 CREATE TABLE IF NOT EXISTS bank_participants (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     building_id uuid NOT NULL UNIQUE REFERENCES building(id),

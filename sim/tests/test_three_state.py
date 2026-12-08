@@ -10,7 +10,6 @@ from sim import three_state as ts
 
 BASE = datetime(2024, 1, 1, tzinfo=timezone.utc)
 
-
 def reading(
     device: str,
     *,
@@ -40,7 +39,6 @@ def reading(
         cell_id=cell,
     )
 
-
 def add_peers(
     verifier: ts.ThreeStateVerifier,
     depths: list[float],
@@ -59,7 +57,6 @@ def add_peers(
                 cell=cell,
             )
         )
-
 
 class TestConfig(unittest.TestCase):
     def test_defaults_match_go(self) -> None:
@@ -93,7 +90,6 @@ class TestConfig(unittest.TestCase):
             with self.subTest(cfg=cfg):
                 with self.assertRaises(ValueError):
                     ts.ThreeStateVerifier(cfg)
-
 
 class TestValidationAndCapacity(unittest.TestCase):
     def setUp(self) -> None:
@@ -165,7 +161,6 @@ class TestValidationAndCapacity(unittest.TestCase):
     def test_invalid_readings_are_not_recorded(self) -> None:
         self.verifier.evaluate(reading("d", depth_mm=-5))
         self.assertEqual(self.verifier.cell_ids(), [])
-
 
 class TestPeerRules(unittest.TestCase):
     def setUp(self) -> None:
@@ -287,7 +282,6 @@ class TestPeerRules(unittest.TestCase):
             ts.from_ns(observation.ts_ns),
             BASE + timedelta(seconds=100),
         )
-
 
 class TestEscrow(unittest.TestCase):
     def setUp(self) -> None:
@@ -466,7 +460,6 @@ class TestEscrow(unittest.TestCase):
         )
         self.assertEqual(self.verifier.pending_escrows(), 1)
 
-
 class TestTimestampHelpers(unittest.TestCase):
     def test_ns_round_trip(self) -> None:
         value = BASE + timedelta(seconds=12.345678)
@@ -475,7 +468,6 @@ class TestTimestampHelpers(unittest.TestCase):
     def test_naive_timestamp_rejected(self) -> None:
         with self.assertRaises(ValueError):
             ts.to_ns(datetime(2024, 1, 1))
-
 
 if __name__ == "__main__":
     unittest.main()

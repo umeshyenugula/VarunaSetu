@@ -1,5 +1,3 @@
-// Package sources implements multi-source water intelligence for municipal,
-// borewell/groundwater, water tanker, and rainwater harvesting sources.
 package sources
 
 import (
@@ -83,7 +81,7 @@ type SourceMeasurement struct {
 	MeterID             string         `json:"meter_id,omitempty"`
 	DeviceID            string         `json:"device_id,omitempty"`
 	SourceType          SourceType     `json:"source_type"`
-	ReadingType         string         `json:"reading_type"` // interval_volume | cumulative | supply_interruption
+	ReadingType         string         `json:"reading_type"`
 	CumulativeValue     *float64       `json:"cumulative_value,omitempty"`
 	VolumeLitres        float64        `json:"volume_litres"`
 	Unit                string         `json:"unit"`
@@ -111,8 +109,8 @@ type TankerDelivery struct {
 	TankDeltaLitres   *float64  `json:"tank_delta_litres,omitempty"`
 	ReceiptRef        string    `json:"receipt_ref,omitempty"`
 	DiscrepancyLitres float64   `json:"discrepancy_litres"`
-	DiscrepancyStatus string    `json:"discrepancy_status"` // MATCHED | DISCREPANCY_DETECTED | UNVERIFIED | PENDING_EVIDENCE
-	VerificationState string    `json:"verification_state"` // ACCEPT | PROVISIONAL_ESCROW | QUARANTINE
+	DiscrepancyStatus string    `json:"discrepancy_status"`
+	VerificationState string    `json:"verification_state"`
 	IsSimulated       bool      `json:"is_simulated"`
 	Notes             string    `json:"notes,omitempty"`
 	CreatedAt         time.Time `json:"created_at"`
@@ -132,8 +130,6 @@ type RainwaterHarvestingAsset struct {
 	UpdatedAt          time.Time `json:"updated_at"`
 }
 
-// ComputeExtractionFromCumulative calculates calibrated extraction volume from
-// two consecutive cumulative meter readings. It does not claim aquifer recharge.
 func ComputeExtractionFromCumulative(prevCumulative, currCumulative, factor, offset float64) (float64, error) {
 	if factor <= 0 {
 		factor = 1.0
@@ -149,15 +145,12 @@ func ComputeExtractionFromCumulative(prevCumulative, currCumulative, factor, off
 	return math.Round(calibrated*10000) / 10000, nil
 }
 
-// EvaluateTankerDelivery compares claimed delivery quantity against independent
-// receiving-meter or tank-level evidence. A tanker invoice alone is never treated
-// as independent proof of delivered volume.
 func EvaluateTankerDelivery(td *TankerDelivery, toleranceFrac float64) error {
 	if td.ClaimedLitres < 0 {
 		return errors.New("claimed_litres cannot be negative")
 	}
 	if toleranceFrac <= 0 {
-		toleranceFrac = 0.05 // 5% default meter/level tolerance
+		toleranceFrac = 0.05
 	}
 	var independent *float64
 	if td.MeasuredLitres != nil {
@@ -186,7 +179,6 @@ func EvaluateTankerDelivery(td *TankerDelivery, toleranceFrac float64) error {
 	return nil
 }
 
-// ExpectedRunoffLitres estimates theoretical roof runoff (not measured collection).
 func ExpectedRunoffLitres(rainfallMM, roofAreaM2, runoffCoeff float64) float64 {
 	if rainfallMM <= 0 || roofAreaM2 <= 0 || runoffCoeff <= 0 {
 		return 0

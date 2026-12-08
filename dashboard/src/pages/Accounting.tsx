@@ -75,13 +75,32 @@ export default function Accounting() {
         }
       >
         {latest ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem' }}>
-            <Metric label="Opening storage (L)" value={Math.round(latest.opening_storage_litres)} />
-            <Metric label="Total inflow (L)" value={Math.round(latest.total_inflow_litres)} hint={`M:${Math.round(latest.municipal_inflow_litres)} B:${Math.round(latest.borewell_inflow_litres)} T:${Math.round(latest.tanker_inflow_litres)} R:${Math.round(latest.rainwater_inflow_litres)}`} />
-            <Metric label="Consumption (L)" value={Math.round(latest.consumption_litres)} />
-            <Metric label="Closing storage (L)" value={Math.round(latest.closing_storage_litres)} />
-            <Metric label="Unexplained diff (L)" value={Math.round(latest.unexplained_diff_litres)} hint={latest.status} />
-          </div>
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem' }}>
+              <Metric label="Opening storage (L)" value={Math.round(latest.opening_storage_litres)} />
+              <Metric label="Total inflow (L)" value={Math.round(latest.total_inflow_litres)} accent />
+              <Metric label="Consumption (L)" value={Math.round(latest.consumption_litres)} />
+              <Metric label="Closing storage (L)" value={Math.round(latest.closing_storage_litres)} />
+              <Metric label="Unexplained diff (L)" value={Math.round(latest.unexplained_diff_litres)} hint={latest.status} />
+            </div>
+            <div className="subhead">Inflow composition</div>
+            <div className="mixbar" role="img" aria-label="Inflow by source">
+              {([
+                ['src-municipal', latest.municipal_inflow_litres],
+                ['src-borewell', latest.borewell_inflow_litres],
+                ['src-tanker', latest.tanker_inflow_litres],
+                ['src-rainwater', latest.rainwater_inflow_litres],
+              ] as const).filter(([, v]) => v > 0).map(([cls, v]) => (
+                <span key={cls} className={cls} style={{ width: `${(v / Math.max(1, latest.total_inflow_litres)) * 100}%` }} title={`${v.toFixed(0)} L`} />
+              ))}
+            </div>
+            <div className="stack-legend">
+              <span className="sl"><i className="src-municipal" />Municipal {Math.round(latest.municipal_inflow_litres).toLocaleString()} L</span>
+              <span className="sl"><i className="src-borewell" />Borewell {Math.round(latest.borewell_inflow_litres).toLocaleString()} L</span>
+              <span className="sl"><i className="src-tanker" />Tanker {Math.round(latest.tanker_inflow_litres).toLocaleString()} L</span>
+              <span className="sl"><i className="src-rainwater" />Rainwater {Math.round(latest.rainwater_inflow_litres).toLocaleString()} L</span>
+            </div>
+          </>
         ) : (
           <Empty>No reconciliation records yet for the selected building.</Empty>
         )}
@@ -107,7 +126,7 @@ export default function Accounting() {
                 {accounts.map((a) => (
                   <tr key={a.id}>
                     <td>{a.period_type}</td>
-                    <td><strong>{a.status}</strong></td>
+                    <td><span className={`badge ${a.status === 'BALANCED' ? 'accept' : a.status === 'UNEXPLAINED_LOSS' ? 'quarantine' : 'escrow'}`}>{a.status}</span></td>
                     <td>{a.opening_storage_litres.toFixed(1)}</td>
                     <td>{a.total_inflow_litres.toFixed(1)}</td>
                     <td>{a.consumption_litres.toFixed(1)}</td>

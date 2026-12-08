@@ -311,4 +311,26 @@ export const platformApi = {
   listBankDemand: () => reqJSON<{ items: BankDemandRequest[] }>('/api/v1/bank/demand'),
   matchBank: (ward_id = '') => reqJSON<AllocPlan>('/api/v1/bank/match', { method: 'POST', body: JSON.stringify({ ward_id }) }),
   seedDemo100: () => reqJSON<{ seeded_buildings: number; total_buildings: number; surplus_offers: number; demand_requests: number }>('/api/v1/demo/seed', { method: 'POST', body: JSON.stringify({ count: 100 }) }),
+  getExecutiveMetrics: () => reqJSON<{
+    version: string; data_class: string; buildings_count: number; reconciled_buildings: number;
+    total_collected_rwh_l: number; total_municipal_l: number; total_borewell_l: number; total_tanker_l: number;
+    verified_volume_l: number; verified_fraction: number | null; current_storage_l: number; max_capacity_l: number;
+    total_consumption_l: number; estimated_losses_l: number;
+    data_insulation?: {
+      verified_volume_l: number; escrowed_volume_l: number; quarantined_volume_l: number;
+      verified_fraction: number | null; escrowed_fraction: number | null; quarantined_fraction: number | null;
+      simulated_records_isolated: number; real_records_count: number;
+      provenance_separation: string; missing_data_policy: string; advisory_ml_isolated: boolean;
+    };
+    sankey: {
+      rainfall_potential_l: number; rooftop_runoff_l: number; collected_rwh_l: number;
+      municipal_l: number; borewell_l: number; tanker_l: number; storage_l: number;
+      consumption_l: number; unaccounted_l: number;
+    };
+  }>('/api/v1/metrics/executive'),
+  getMetricsCatalog: () => reqJSON<{ version: string; items: Array<{ metric_id: string; domain: string; formula: string; unit: string; missing_data_policy: string }> }>('/api/v1/metrics/catalog'),
+  getMLModels: () => reqJSON<{ advisory_note: string; items: Array<{ model_id: string; model_name: string; model_type?: string; why_chosen?: string; version: string; status: string; drift_status: string; eval_metrics: Record<string, number> }> }>('/api/v1/ml/models'),
+  runMLPrediction: () => reqJSON<{ advisory_only: boolean; forecasts: Array<{ id: string; model_id: string; horizon: string; value: number | null; lower_95: number | null; upper_95: number | null; unit: string; data_class: string; explanation: string }>; anomalies: Array<{ id: string; anomaly_type: string; score: number; flagged: boolean; explanation: string }> }>('/api/v1/ml/predict', { method: 'POST', body: JSON.stringify({}) }),
+  listMLForecasts: () => reqJSON<{ items: Array<{ id: string; model_id: string; horizon: string; value: number | null; lower_95: number | null; upper_95: number | null; unit: string; data_class: string; explanation: string }> }>('/api/v1/ml/forecasts'),
+  listMLAnomalies: () => reqJSON<{ items: Array<{ id: string; anomaly_type: string; score: number; flagged: boolean; explanation: string; detected_at: string }> }>('/api/v1/ml/anomalies'),
 };

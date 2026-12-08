@@ -11,14 +11,13 @@ import (
 )
 
 func (h *Handler) registerPhase2Routes(mux *http.ServeMux) {
-	// Module A: Water Independence & Resilience Score (WIS)
+
 	mux.HandleFunc("GET /api/v1/buildings/{building_id}/water-independence", h.getBuildingWIS)
 	mux.HandleFunc("GET /api/v1/buildings/{building_id}/water-independence/history", h.getBuildingWISHistory)
 	mux.HandleFunc("GET /api/v1/water-independence/ward/{ward_id}", h.getWardWIS)
 	mux.HandleFunc("GET /api/v1/water-independence/methodology", h.getWISMethodology)
 	mux.HandleFunc("POST /api/v1/water-independence/recalculate", h.recalculateWIS)
 
-	// Module B: Spatial-Graph Water Allocation
 	mux.HandleFunc("POST /api/v1/allocation/nodes", h.upsertAllocNode)
 	mux.HandleFunc("POST /api/v1/allocation/edges", h.createAllocEdge)
 	mux.HandleFunc("GET /api/v1/allocation/network/{ward_id}", h.getAllocNetwork)
@@ -28,7 +27,6 @@ func (h *Handler) registerPhase2Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/allocation/plans/{id}/approve", h.approveAllocPlan)
 	mux.HandleFunc("POST /api/v1/allocation/plans/{id}/reject", h.rejectAllocPlan)
 
-	// Module C: Verifiable Water Credit Ledger
 	mux.HandleFunc("GET /api/v1/credits/accounts/{building_id}", h.getCreditAccount)
 	mux.HandleFunc("GET /api/v1/credits/transactions", h.listCreditTransactions)
 	mux.HandleFunc("POST /api/v1/credits/issue", h.issueCredits)
@@ -38,7 +36,6 @@ func (h *Handler) registerPhase2Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/credits/ledger/verify", h.verifyCreditLedger)
 	mux.HandleFunc("GET /api/v1/credits/ward/{ward_id}", h.listWardCreditAccounts)
 
-	// Module D: Operational Rainwater Bank
 	mux.HandleFunc("POST /api/v1/bank/participants", h.enrollBankParticipant)
 	mux.HandleFunc("GET /api/v1/bank/participants", h.listBankParticipants)
 	mux.HandleFunc("POST /api/v1/bank/surplus", h.registerSurplus)
@@ -49,8 +46,6 @@ func (h *Handler) registerPhase2Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/bank/transfers/{id}/confirm", h.confirmBankTransfer)
 	mux.HandleFunc("GET /api/v1/bank/transfers", h.listBankTransfers)
 }
-
-// ---- Module A: WIS ----
 
 func (h *Handler) computeBuildingWISLocked(bldgID, wardID string, gwDeclining bool) (wis.ScoreResult, bool) {
 	b, ok := h.Store.buildings[bldgID]
@@ -106,6 +101,18 @@ func (h *Handler) computeBuildingWISLocked(bldgID, wardID string, gwDeclining bo
 	res := wis.Calculate(in, h.Store.wisWeights, h.now())
 	res.ID = newUUID()
 	h.Store.wisScores[bldgID] = append(h.Store.wisScores[bldgID], res)
+	if h.Store.DB != nil {
+		_, _ = h.Store.DB.Exec(
+			`INSERT INTO water_independence_scores (id, building_id, organisation_id, ward_id, model_version, overall_score, status, confidence_level, data_completeness, storage_resilience_days, groundwater_dependency_ratio, is_simulated, computed_at)
+			 VALUES ($1,$2,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (id) DO NOTHING`,
+			res.ID, res.BuildingID, res.OrganisationID, res.WardID, res.ModelVersion, res.OverallScore, res.Status, res.ConfidenceLevel, res.DataCompleteness, res.StorageResilienceDays, res.GroundwaterDependencyRatio, res.IsSimulated, res.ComputedAt)
+		for _, c := range res.Components {
+			_, _ = h.Store.DB.Exec(
+				`INSERT INTO water_independence_components (id, score_id, component_key, raw_value, normalized_score, weight, weighted_contribution, notes)
+				 VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
+				newUUID(), res.ID, c.Key, c.RawValue, c.NormalizedScore, c.Weight, c.WeightedContribution, c.Notes)
+		}
+	}
 	return res, true
 }
 
@@ -207,9 +214,9 @@ func (h *Handler) getWISMethodology(w http.ResponseWriter, r *http.Request) {
 	wCfg := h.Store.wisWeights
 	h.Store.mu.RUnlock()
 	writeJSON(w, http.StatusOK, map[string]any{
-		"weights":         wCfg,
-		"scale":           "0-100",
-		"gating_rule":     "Returns INSUFFICIENT_DATA when data_completeness < 0.4 or no inflow/storage evidence exists.",
+		"weights":          wCfg,
+		"scale":            "0-100",
+		"gating_rule":      "Returns INSUFFICIENT_DATA when data_completeness < 0.4 or no inflow/storage evidence exists.",
 		"groundwater_note": "Groundwater extraction dependency never improves WIS; declining aquifer trends apply a sustainability penalty.",
 	})
 }
@@ -253,8 +260,6 @@ func (h *Handler) recalculateWIS(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out, "count": len(out)})
 }
-
-// ---- Module B: Spatial-Graph Water Allocation ----
 
 func (h *Handler) upsertAllocNode(w http.ResponseWriter, r *http.Request) {
 	p, err := h.principal(r)
@@ -430,8 +435,6 @@ func (h *Handler) decideAllocPlan(w http.ResponseWriter, r *http.Request, approv
 	writeJSON(w, http.StatusOK, pl)
 }
 
-// ---- Module C: Verifiable Water Credit Ledger ----
-
 func (h *Handler) getCreditAccount(w http.ResponseWriter, r *http.Request) {
 	p, err := h.principal(r)
 	if err != nil {
@@ -598,8 +601,6 @@ func (h *Handler) listWardCreditAccounts(w http.ResponseWriter, r *http.Request)
 	accs := h.Store.creditLedger.ListAccountsByWard(wardID)
 	writeJSON(w, http.StatusOK, map[string]any{"items": accs, "count": len(accs), "disclaimer": credits.LegalDisclaimer})
 }
-
-// ---- Module D: Operational Rainwater Bank ----
 
 func (h *Handler) enrollBankParticipant(w http.ResponseWriter, r *http.Request) {
 	p, err := h.principal(r)

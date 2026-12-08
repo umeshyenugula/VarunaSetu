@@ -1,6 +1,3 @@
-// Package allocation implements the Spatial-Graph Water Allocation Engine
-// with separate models for Tanker Routing and Hydraulic Overflow Diversion,
-// plus manual operator approval workflows.
 package allocation
 
 import (
@@ -37,10 +34,10 @@ type Node struct {
 	CapacityLitres     float64 `json:"capacity_litres"`
 	AvailableLitres    float64 `json:"available_litres"`
 	DemandLitres       float64 `json:"demand_litres"`
-	RequiredQuality    string  `json:"required_quality"`     // POTABLE | NON_POTABLE_RWH | TREATED_GREYWATER
-	WaterQualityStatus string  `json:"water_quality_status"` // POTABLE | NON_POTABLE_RWH | TREATED_GREYWATER | RESTRICTED
+	RequiredQuality    string  `json:"required_quality"`
+	WaterQualityStatus string  `json:"water_quality_status"`
 	TransferPermitted  bool    `json:"transfer_permitted"`
-	Priority           int     `json:"priority"` // higher = more urgent
+	Priority           int     `json:"priority"`
 }
 
 type Edge struct {
@@ -109,8 +106,6 @@ func qualityCompatible(supplyQ, requiredQ string) bool {
 	return supplyQ == requiredQ || supplyQ == "POTABLE"
 }
 
-// PlanTankerAllocation computes a capacity-constrained, cost-ordered tanker
-// allocation plan. Requires manual approval before execution.
 func PlanTankerAllocation(id, wardID string, nodes []Node, edges []Edge, maxTankerCapL float64, isSim bool, now time.Time) Plan {
 	if maxTankerCapL <= 0 {
 		maxTankerCapL = 10000
@@ -229,8 +224,6 @@ func PlanTankerAllocation(id, wardID string, nodes []Node, edges []Edge, maxTank
 	}
 }
 
-// PlanHydraulicOverflow evaluates physical overflow diversion feasibility.
-// Geographic proximity alone is never treated as proof of hydraulic flow.
 func PlanHydraulicOverflow(id, wardID string, nodes []Node, edges []Edge, isSim bool, now time.Time) Plan {
 	nodeMap := make(map[string]Node, len(nodes))
 	for _, n := range nodes {

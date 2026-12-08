@@ -1,7 +1,3 @@
-// Package credits implements the Verifiable Water Credit Ledger, strictly
-// separate from the telemetry verification audit ledger. It enforces
-// evidence-backed issuance, double-spending prevention, append-only
-// SHA-256 hash chaining, and explicit non-legal-instrument disclaimers.
 package credits
 
 import (
@@ -73,9 +69,9 @@ type IssueRequest struct {
 	BuildingID          string
 	OrganisationID      string
 	WardID              string
-	QuantityKL          float64 // 1 kL verified surplus/RWH = 1 kL_credit
+	QuantityKL          float64
 	EvidenceRef         string
-	VerificationState   string // ACCEPT | PROVISIONAL_ESCROW | QUARANTINE
+	VerificationState   string
 	MeasurementBoundary string
 	WaterQualityOK      bool
 	Actor               string
@@ -143,8 +139,6 @@ func (l *Ledger) ListTransactions() []Transaction {
 	return out
 }
 
-// Issue creates evidence-backed water credits. Rejects quarantined telemetry,
-// internal transfers, missing evidence, and duplicate evidence references.
 func (l *Ledger) Issue(id string, req IssueRequest, now time.Time) (Transaction, error) {
 	if req.BuildingID == "" || req.EvidenceRef == "" || req.Actor == "" {
 		return Transaction{}, errors.New("building_id, evidence_ref, and actor are required")
@@ -201,7 +195,6 @@ func (l *Ledger) Issue(id string, req IssueRequest, now time.Time) (Transaction,
 	return tx, nil
 }
 
-// Transfer moves finalized credits between building accounts, preventing double-spending.
 func (l *Ledger) Transfer(id, fromBuildingID, toBuildingID string, qty float64, evidenceRef, actor, authRef string, isSim bool, now time.Time) (Transaction, error) {
 	if fromBuildingID == "" || toBuildingID == "" || fromBuildingID == toBuildingID {
 		return Transaction{}, errors.New("distinct source and destination building_ids are required")
@@ -247,7 +240,6 @@ func (l *Ledger) Transfer(id, fromBuildingID, toBuildingID string, qty float64, 
 	return tx, nil
 }
 
-// Redeem retires finalized credits for simulated municipal rebates or incentives.
 func (l *Ledger) Redeem(id, buildingID string, qty float64, evidenceRef, actor, authRef string, isSim bool, now time.Time) (Transaction, error) {
 	if buildingID == "" || actor == "" || qty <= 0 {
 		return Transaction{}, errors.New("building_id, actor, and positive quantity are required")
@@ -280,7 +272,6 @@ func (l *Ledger) Redeem(id, buildingID string, qty float64, evidenceRef, actor, 
 	return tx, nil
 }
 
-// Reverse appends a compensating reversal transaction without mutating prior records.
 func (l *Ledger) Reverse(id, targetTxID, actor, reason string, now time.Time) (Transaction, error) {
 	if targetTxID == "" || actor == "" {
 		return Transaction{}, errors.New("target_tx_id and actor are required")
@@ -304,7 +295,6 @@ func (l *Ledger) Reverse(id, targetTxID, actor, reason string, now time.Time) (T
 		return Transaction{}, errors.New("cannot reverse a reversal transaction")
 	}
 
-	// Compensate balances safely
 	if dst, ok := l.accounts[target.DestinationAccountID]; ok {
 		if target.CreditState == StateProvisional {
 			if dst.ProvisionalBalance < target.Quantity {

@@ -6,7 +6,6 @@ from ml.advisory import (
     assess_leakage_risk,
 )
 
-
 class TestMLAdvisory(unittest.TestCase):
     def test_multivariate_anomaly_flags_outlier_as_advisory(self):
         hist = [[1000, 8000, 900, 10], [1050, 8100, 920, -5], [980, 7950, 890, 15], [1020, 8050, 910, 5]]
@@ -25,7 +24,6 @@ class TestMLAdvisory(unittest.TestCase):
         leak = assess_leakage_risk([450, 520, 480, 510])
         self.assertTrue(leak.flagged)
         self.assertTrue(leak.advisory)
-
 
 if __name__ == "__main__":
     unittest.main()

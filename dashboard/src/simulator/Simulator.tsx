@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { backend, onApiCall, resolvedUrl, simulatorApi, submitSignedTelemetry, type ApiCall, type ProvisionDevice, type Verdict } from './api';
 import { setQuery, useRoute } from '../router';
-import { Badge, Button, Card, Empty, TableWrap } from '../ui';
+import { Badge, Card, Empty, TableWrap } from '../ui';
 import { expectedLitres, plan, STORIES, type Planned, type Story, type StoryId } from './story';
 
 type Status = 'idle' | 'active' | 'done' | 'error';
@@ -98,14 +98,26 @@ export default function Simulator() {
   return (
     <>
       <Card title="Scenario" note="Pick what happens, then run it. Nothing is faked: the backend returns every verdict.">
-        <div className="segments" role="radiogroup" aria-label="Story">
+        <div className="story-grid" role="radiogroup" aria-label="Story">
           {STORIES.map((s) => (
-            <button key={s.id} role="radio" aria-checked={s.id === storyId} className={s.id === storyId ? 'on' : ''} disabled={running} onClick={() => setQuery({ scenario: s.id === 'honest' ? null : s.id })}>{s.title}</button>
+            <button
+              key={s.id}
+              role="radio"
+              aria-checked={s.id === storyId}
+              aria-label={s.title}
+              className={`story-card${s.id === storyId ? ' on' : ''}`}
+              disabled={running}
+              onClick={() => setQuery({ scenario: s.id === 'honest' ? null : s.id })}
+            >
+              <span className="sc-tag">Radar {s.radarMm} mm</span>
+              <strong>{s.title}</strong>
+              <span className="sc-meta">{s.plain}</span>
+            </button>
           ))}
         </div>
         <p className="lede">{story.plain}</p>
         <p className="muted">Expected outcome: {story.expect}</p>
-        <Button variant="primary" onClick={run} disabled={running}>{running ? 'Running…' : 'Run story'}</Button>
+        <button className="btn accent" onClick={run} disabled={running}>{running ? 'Running…' : 'Run story'}</button>
       </Card>
 
       {error && <div className="banner error" role="alert">{error}</div>}
@@ -130,8 +142,10 @@ export default function Simulator() {
 
       <Card title="Requests sent" note="Every call the browser makes, with the exact address it went to." flush>
         {calls.length ? (
-          <TableWrap><table aria-label="Request log"><thead><tr><th>Method</th><th>Backend URL</th><th>Via</th><th>Status</th><th>ms</th></tr></thead>
-            <tbody>{calls.map((c, i) => <tr key={i} className={c.ok ? '' : 'bad'}><td className="mono">{c.method}</td><td className="mono">{c.url}</td><td className="mono muted">{c.via ? 'dev proxy' : 'direct'}</td><td>{c.status || 'no reply'}</td><td>{c.ms}</td></tr>)}</tbody></table></TableWrap>
+          <div className="console-scroll">
+            <TableWrap><table className="console" aria-label="Request log"><thead><tr><th>Method</th><th>Backend URL</th><th>Via</th><th>Status</th><th>ms</th></tr></thead>
+              <tbody>{calls.map((c, i) => <tr key={i} className={c.ok ? '' : 'bad'}><td className="mono">{c.method}</td><td className="mono">{c.url}</td><td className="mono">{c.via ? 'dev proxy' : 'direct'}</td><td>{c.status || 'no reply'}</td><td>{c.ms}</td></tr>)}</tbody></table></TableWrap>
+          </div>
         ) : <Empty>Nothing sent yet. Run a story.</Empty>}
       </Card>
     </>

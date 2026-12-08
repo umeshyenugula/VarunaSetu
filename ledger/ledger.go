@@ -1,23 +1,3 @@
-// Package ledger implements an append-only SHA-256 hash-chained audit ledger
-// and Ed25519 signed checkpoints.
-//
-// Canonical serialization (normative): each entry is hashed as the UTF-8 byte
-// sequence of these fields in order, separated by a single ASCII newline '\n'
-// (0x0A), with no trailing newline after the final field:
-//
-//  1. schema        literal "hydroledger.ledger.entry.v1"
-//  2. seq           base-10 ASCII, no sign, no leading zeros except "0"
-//  3. event_ref     raw UTF-8 bytes of the event reference (must not contain '\n' or '\r')
-//  4. prev_hash     lower-case hex, exactly 64 chars (32 bytes) or 64 zeros for genesis
-//  5. timestamp     RFC3339Nano in UTC, e.g. 2026-01-02T15:04:05.123456789Z
-//
-// current_hash = lower-case hex(SHA-256(canonical bytes)). The stored timestamp
-// is normalized to UTC for hashing and comparison.
-//
-// A hash chain detects post-hoc modification of committed entries given a
-// trusted head/checkpoint; it cannot by itself prevent an administrator with
-// write access to storage and signing keys from rewriting the entire chain from
-// any point (see docs/ledger.md).
 package ledger
 
 import (
@@ -54,7 +34,6 @@ var (
 	ErrInterval          = errors.New("ledger: checkpoint interval must be > 0")
 )
 
-// Entry is one append-only ledger record.
 type Entry struct {
 	Seq       uint64    `json:"seq"`
 	EventRef  string    `json:"event_ref"`
@@ -63,7 +42,6 @@ type Entry struct {
 	Timestamp time.Time `json:"timestamp"`
 }
 
-// CanonicalBytes returns the normative serialization used for hashing.
 func (e Entry) CanonicalBytes() []byte {
 	ts := e.Timestamp.UTC().Format(time.RFC3339Nano)
 	s := strings.Join([]string{
@@ -76,13 +54,11 @@ func (e Entry) CanonicalBytes() []byte {
 	return []byte(s)
 }
 
-// ComputeHash computes SHA-256 over CanonicalBytes and returns lower-case hex.
 func (e Entry) ComputeHash() string {
 	sum := sha256.Sum256(e.CanonicalBytes())
 	return hex.EncodeToString(sum[:])
 }
 
-// Validate checks structural invariants (not chain linkage).
 func (e Entry) Validate() error {
 	if e.EventRef == "" {
 		return ErrEmptyEventRef
@@ -108,17 +84,13 @@ func (e Entry) Validate() error {
 	return nil
 }
 
-// Ledger is an in-memory append-only hash chain. It is safe for concurrent use.
 type Ledger struct {
 	mu      sync.RWMutex
 	entries []Entry
 }
 
-// New creates an empty ledger.
 func New() *Ledger { return &Ledger{} }
 
-// Append adds a new entry. The caller supplies eventRef and timestamp; seq,
-// prev_hash and hash are assigned by the ledger.
 func (l *Ledger) Append(eventRef string, ts time.Time) (Entry, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -131,7 +103,7 @@ func (l *Ledger) Append(eventRef string, ts time.Time) (Entry, error) {
 	}
 	e := Entry{Seq: seq, EventRef: eventRef, PrevHash: prev, Timestamp: ts.UTC()}
 	if err := e.Validate(); err != nil {
-		// Validate checks prev/hash lengths; hash not set yet, so validate pre-hash fields.
+
 		if err2 := validatePreHash(e); err2 != nil {
 			return Entry{}, err2
 		}
@@ -165,7 +137,6 @@ func validatePreHash(e Entry) error {
 	return nil
 }
 
-// Entries returns a copy of all entries.
 func (l *Ledger) Entries() []Entry {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
@@ -174,7 +145,6 @@ func (l *Ledger) Entries() []Entry {
 	return out
 }
 
-// Head returns the last entry.
 func (l *Ledger) Head() (Entry, bool) {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
@@ -184,22 +154,18 @@ func (l *Ledger) Head() (Entry, bool) {
 	return l.entries[len(l.entries)-1], true
 }
 
-// Len returns the number of entries.
 func (l *Ledger) Len() int {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	return len(l.entries)
 }
 
-// Verify checks genesis linkage, sequence continuity, prev_hash linkage, and
-// recomputed SHA-256 hashes for every entry.
 func (l *Ledger) Verify() error {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	return VerifyEntries(l.entries)
 }
 
-// VerifyEntries verifies a sequence of entries as a contiguous chain.
 func VerifyEntries(entries []Entry) error {
 	for i, e := range entries {
 		if err := e.Validate(); err != nil {
@@ -227,14 +193,12 @@ func VerifyEntries(entries []Entry) error {
 	return nil
 }
 
-// ReplaceEntriesForTest replaces internal state; intended for tamper tests.
 func (l *Ledger) ReplaceEntriesForTest(entries []Entry) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.entries = append([]Entry(nil), entries...)
 }
 
-// Checkpoint is an Ed25519-signed attestation to a chain head.
 type Checkpoint struct {
 	Schema    string    `json:"schema"`
 	Seq       uint64    `json:"seq"`
@@ -244,7 +208,6 @@ type Checkpoint struct {
 	KeyID     string    `json:"key_id,omitempty"`
 }
 
-// CheckpointMessage returns the canonical bytes signed/verified for a checkpoint.
 func (c Checkpoint) CheckpointMessage() []byte {
 	ts := c.Timestamp.UTC().Format(time.RFC3339Nano)
 	s := strings.Join([]string{
@@ -257,7 +220,6 @@ func (c Checkpoint) CheckpointMessage() []byte {
 	return []byte(s)
 }
 
-// SignCheckpoint signs a checkpoint for the given head entry.
 func SignCheckpoint(priv ed25519.PrivateKey, keyID string, head Entry, ts time.Time) (Checkpoint, error) {
 	if len(priv) != ed25519.PrivateKeySize {
 		return Checkpoint{}, ErrNilSigner
@@ -273,7 +235,6 @@ func SignCheckpoint(priv ed25519.PrivateKey, keyID string, head Entry, ts time.T
 	return c, nil
 }
 
-// VerifyCheckpoint verifies signature and that the checkpoint matches head.
 func VerifyCheckpoint(pub ed25519.PublicKey, c Checkpoint, head Entry) error {
 	if len(pub) != ed25519.PublicKeySize {
 		return ErrNilPublicKey
@@ -290,13 +251,10 @@ func VerifyCheckpoint(pub ed25519.PublicKey, c Checkpoint, head Entry) error {
 	return nil
 }
 
-// Witness accepts externally anchored checkpoints (interface for HSM/KMS/
-// transparency log/external witness integration).
 type Witness interface {
 	Publish(ctxTimestamp time.Time, c Checkpoint) error
 }
 
-// Checkpointer creates checkpoints every N appends.
 type Checkpointer struct {
 	interval uint64
 	priv     ed25519.PrivateKey
@@ -304,7 +262,6 @@ type Checkpointer struct {
 	witness  Witness
 }
 
-// NewCheckpointer constructs a checkpointer. priv may be nil only if never used.
 func NewCheckpointer(interval uint64, priv ed25519.PrivateKey, keyID string, witness Witness) (*Checkpointer, error) {
 	if interval == 0 {
 		return nil, ErrInterval
@@ -312,7 +269,6 @@ func NewCheckpointer(interval uint64, priv ed25519.PrivateKey, keyID string, wit
 	return &Checkpointer{interval: interval, priv: append(ed25519.PrivateKey(nil), priv...), keyID: keyID, witness: witness}, nil
 }
 
-// MaybeCheckpoint signs/publishes a checkpoint when head.Seq+1 is divisible by N.
 func (c *Checkpointer) MaybeCheckpoint(head Entry, ts time.Time) (*Checkpoint, error) {
 	if c == nil {
 		return nil, nil

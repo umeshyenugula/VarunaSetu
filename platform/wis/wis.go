@@ -1,5 +1,3 @@
-// Package wis implements the versioned, explainable Water Independence and
-// Resilience Score (WIS) for buildings and wards.
 package wis
 
 import (
@@ -40,22 +38,22 @@ func DefaultWeights() Weights {
 }
 
 type Input struct {
-	BuildingID             string
-	OrganisationID         string
-	WardID                 string
-	MunicipalLitres        float64
-	BorewellLitres         float64
-	TankerLitres           float64
-	VerifiedRainwaterL     float64
-	ClosingStorageLitres   float64
-	TotalTankCapacityL     float64
-	DailyDemandLitres      float64
-	OccupancyCount         *int
-	DataCompleteness       float64 // 0..1
-	VerifiedFraction       float64 // 0..1
-	GroundwaterDeclining   bool
-	RainfallMM             float64
-	IsSimulated            bool
+	BuildingID           string
+	OrganisationID       string
+	WardID               string
+	MunicipalLitres      float64
+	BorewellLitres       float64
+	TankerLitres         float64
+	VerifiedRainwaterL   float64
+	ClosingStorageLitres float64
+	TotalTankCapacityL   float64
+	DailyDemandLitres    float64
+	OccupancyCount       *int
+	DataCompleteness     float64
+	VerifiedFraction     float64
+	GroundwaterDeclining bool
+	RainfallMM           float64
+	IsSimulated          bool
 }
 
 type ComponentScore struct {
@@ -90,11 +88,11 @@ type ScoreResult struct {
 }
 
 type WardSummary struct {
-	WardID              string  `json:"ward_id"`
-	BuildingCount       int     `json:"building_count"`
-	CompleteCount       int     `json:"complete_count"`
-	MeanWIS             float64 `json:"mean_wis"`
-	MeanStorageDays     float64 `json:"mean_storage_resilience_days"`
+	WardID               string  `json:"ward_id"`
+	BuildingCount        int     `json:"building_count"`
+	CompleteCount        int     `json:"complete_count"`
+	MeanWIS              float64 `json:"mean_wis"`
+	MeanStorageDays      float64 `json:"mean_storage_resilience_days"`
 	MeanDataCompleteness float64 `json:"mean_data_completeness"`
 }
 
@@ -104,7 +102,6 @@ func Calculate(in Input, w Weights, now time.Time) ScoreResult {
 	}
 	totalInflow := in.MunicipalLitres + in.BorewellLitres + in.TankerLitres + in.VerifiedRainwaterL
 
-	// Status & confidence gating: never emit a confident score without essential evidence.
 	status := StatusComplete
 	if in.DataCompleteness < 0.4 || (totalInflow <= 0 && in.ClosingStorageLitres <= 0) {
 		status = StatusInsufficientData
@@ -114,11 +111,9 @@ func Calculate(in Input, w Weights, now time.Time) ScoreResult {
 
 	confidence := clamp01(in.DataCompleteness * (0.5 + 0.5*clamp01(in.VerifiedFraction)))
 
-	// 1. Verified Rainwater Contribution (50%+ share = 100)
 	rwhShare := safeDiv(in.VerifiedRainwaterL, totalInflow)
 	rwhScore := math.Min(100, (rwhShare/0.50)*100.0)
 
-	// 2. Storage Resilience (days of closing storage / daily demand; 5+ days = 100)
 	demand := in.DailyDemandLitres
 	if demand <= 0 && totalInflow > 0 {
 		demand = totalInflow
@@ -126,7 +121,6 @@ func Calculate(in Input, w Weights, now time.Time) ScoreResult {
 	storageDays := safeDiv(in.ClosingStorageLitres, demand)
 	storageScore := math.Min(100, (storageDays/5.0)*100.0)
 
-	// 3. Source Diversity
 	activeSources := 0
 	for _, v := range []float64{in.MunicipalLitres, in.BorewellLitres, in.TankerLitres, in.VerifiedRainwaterL} {
 		if v > 0 {
@@ -145,18 +139,15 @@ func Calculate(in Input, w Weights, now time.Time) ScoreResult {
 		diversityScore = 100
 	}
 
-	// 4. External Supply Dependency (municipal + tanker share; lower is better)
 	extShare := safeDiv(in.MunicipalLitres+in.TankerLitres, totalInflow)
 	extScore := (1.0 - clamp01(extShare)) * 100.0
 
-	// 5. Groundwater Sustainability (heavy borewell extraction lowers score; never boosts score)
 	gwShare := safeDiv(in.BorewellLitres, totalInflow)
 	gwScore := (1.0 - clamp01(gwShare)) * 100.0
 	if in.GroundwaterDeclining {
 		gwScore *= 0.7
 	}
 
-	// 6. Demand Resilience (135 LPCD benchmark if occupancy known, else storage buffer vs capacity)
 	demandScore := 65.0
 	if in.OccupancyCount != nil && *in.OccupancyCount > 0 && demand > 0 {
 		lpcd := demand / float64(*in.OccupancyCount)
@@ -169,7 +160,6 @@ func Calculate(in Input, w Weights, now time.Time) ScoreResult {
 		demandScore = math.Min(100, (in.ClosingStorageLitres/in.TotalTankCapacityL)*100.0)
 	}
 
-	// 7. Measurement Confidence
 	measScore := confidence * 100.0
 
 	components := []ComponentScore{

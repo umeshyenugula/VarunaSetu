@@ -8,11 +8,10 @@ import (
 	"hydroledger-prototype/hydroledger/verifier/identity"
 )
 
-// Probe device ids. The two enrolled ones live in the first core building.
 const (
 	ProbeOKDevice      = "dev-probe-ok"
 	ProbeRevokedDevice = "dev-probe-rev"
-	ProbeGhostDevice   = "dev-probe-ghost" // never enrolled
+	ProbeGhostDevice   = "dev-probe-ghost"
 )
 
 func probeKey(id string) *identity.KeyPair {
@@ -23,11 +22,6 @@ func probeKey(id string) *identity.KeyPair {
 	return kp
 }
 
-// Provision enrols the city in the database: one building row and one device
-// row (with its public key) per device. Enrolment is an administrative action
-// that the runtime API deliberately does not offer (docs/ARCHITECTURE.md), so
-// this is the one place the simulator touches the database directly. It is
-// idempotent: reserved capacity is reset and revoked devices are reinstated.
 func Provision(ctx context.Context, db *sql.DB, w *World) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -68,7 +62,6 @@ func upsertDevice(ctx context.Context, tx *sql.Tx, id, building string, pub []by
 	return nil
 }
 
-// Revoke marks a device as revoked (administrative action).
 func Revoke(ctx context.Context, db *sql.DB, id string) error {
 	_, err := db.ExecContext(ctx, `UPDATE device SET revoked_at=now() WHERE id=$1`, id)
 	return err

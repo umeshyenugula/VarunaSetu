@@ -1,4 +1,3 @@
--- Phase 4: durable audit ledger/checkpoint storage (additive; does not modify service tables).
 CREATE TABLE IF NOT EXISTS audit_ledger_entry (
     seq bigint PRIMARY KEY CHECK (seq >= 0),
     event_ref text NOT NULL,

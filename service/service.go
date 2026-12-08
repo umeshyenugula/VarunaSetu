@@ -35,14 +35,12 @@ type Config struct {
 	RequestTimeout      time.Duration
 	EscrowSweepInterval time.Duration
 	Now                 func() time.Time
-	// CORSAllowOrigin, if set, enables simple CORS for browser dashboard reads (dev/integration).
+
 	CORSAllowOrigin string
-	// NeighborK is the H3 k-ring radius used to corroborate escrows from
-	// neighbouring cells (0 selects spatial.DefaultK; a negative value turns
-	// neighbour corroboration off).
+
 	NeighborK int
 	Simulator SimulatorConfig
-	// RequirePlatformAuth enforces API-key authentication on /api/v1/* endpoints.
+
 	RequirePlatformAuth bool
 }
 
@@ -61,7 +59,7 @@ func New(cfg Config) (*Server, error) {
 		return nil, errors.New("service: identity verifier or key store+revocation list required")
 	}
 	if cfg.KeyStore == nil && cfg.Identity != nil {
-		// best effort: cannot extract; require explicit stores for durable idempotent auth
+
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
@@ -134,11 +132,6 @@ func (s *Server) StartExpiryWorker(ctx context.Context) {
 	}()
 }
 
-// Sweep resolves pending escrows as of now, in the verifier's precedence
-// order: (radar corroboration already happened at ingest), H3 neighbour
-// corroboration for escrows still inside their TTL, then expiry of the rest.
-// The expiry worker calls it on a timer; tests and the city simulator call it
-// directly with a virtual clock.
 func (s *Server) Sweep(ctx context.Context, now time.Time) error {
 	if s.cfg.NeighborK > 0 {
 		if _, err := s.cfg.Repository.CorroborateEscrowsByNeighbors(ctx, now, s.cfg.Verifier.Config(), s.cfg.NeighborK); err != nil {
@@ -148,10 +141,8 @@ func (s *Server) Sweep(ctx context.Context, now time.Time) error {
 	return s.cfg.Repository.ExpireEscrows(ctx, now)
 }
 
-// NeighborK is the H3 k-ring radius used for neighbour corroboration.
 func (s *Server) NeighborK() int { return s.cfg.NeighborK }
 
-// Now returns the server's current time (the injectable clock).
 func (s *Server) Now() time.Time { return s.now() }
 
 func (s *Server) Close() {
@@ -166,11 +157,6 @@ type signedTelemetryRequest struct {
 	Signature string          `json:"signature"`
 }
 
-// signedTelemetryMiddleware verifies device signatures using the Phase 1
-// identity package and enforces durable idempotency. Stateless signature/
-// enrollment/revocation/timestamp checks are performed; replay/idempotency is
-// resolved against durable storage so retries return the persisted result and
-// nonce reuse cannot bypass persistence.
 func (s *Server) signedTelemetryMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req signedTelemetryRequest
@@ -219,8 +205,6 @@ func (s *Server) signedTelemetryMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		// Fallback: Phase 1 verifier (in-memory replay). Suitable for
-		// non-durable/single-process use where durable idempotency is not required.
 		vmsg, err := s.cfg.Identity.Verify(env, s.now())
 		if err != nil {
 			writeError(w, http.StatusUnauthorized, "telemetry authentication failed")
@@ -314,9 +298,6 @@ func (s *Server) postReading(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Field-validation and capacity failures are rejected, not recorded
-	// (CONTRACTS.md): answer with the verifier's verdict instead of failing
-	// later at the database CHECK constraints with an opaque 500.
 	if d.Reason == verifier.ReasonInvalidInput || d.Reason == verifier.ReasonCapacityExceeded {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{
 			"error":    "telemetry rejected before recording",
@@ -358,10 +339,6 @@ func (s *Server) postReading(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, result)
 }
 
-// evaluateWithPeers supplies recent eligible peers from the database to the
-// existing verifier implementation without modifying verifier logic. A scratch
-// verifier is seeded in event-time order so durable DB peers drive the same
-// Evaluate rules.
 func (s *Server) evaluateWithPeers(ctx context.Context, vcfg verifier.Config, reading verifier.Reading) (verifier.Decision, error) {
 	peers, err := s.cfg.Repository.RecentPeerReadings(ctx, reading.CellID, reading.Timestamp, vcfg.PeerMaxAge, reading.DeviceID, vcfg.WindowMaxDevices)
 	if err != nil {
@@ -544,7 +521,7 @@ func (s *Server) listLedgerEntries(w http.ResponseWriter, r *http.Request) {
 		if isContextErr(w, err) {
 			return
 		}
-		// migration 002 may not be applied; dashboard falls back to fixtures
+
 		writeError(w, http.StatusServiceUnavailable, "ledger entries unavailable")
 		return
 	}

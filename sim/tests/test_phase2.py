@@ -17,7 +17,6 @@ from pathlib import Path
 from sim import adversarial, rainfall_replay, rainfall_retrieval, three_state_eval
 from sim import three_state as ts
 
-
 class TestThreeStateEval(unittest.TestCase):
     def test_generates_all_scenarios(self):
         for sc in three_state_eval.SCENARIOS:
@@ -29,7 +28,6 @@ class TestThreeStateEval(unittest.TestCase):
         events, neighbors = three_state_eval._generate_scenario("radar_conflict_expires", 1, 200)
         counts = three_state_eval.evaluate(events, neighbors)
         self.assertEqual(set(counts), {n for n, _ in three_state_eval.ESCROW_TREATMENTS})
-        # Expiring fabricated escrows should produce quarantines/resolutions.
         resolved = counts["resolved"]
         self.assertGreater(resolved.escrow, 0)
         self.assertGreater(resolved.total, 0)
@@ -45,23 +43,20 @@ class TestThreeStateEval(unittest.TestCase):
             self.assertGreater(len(rows), 0)
             self.assertIn("escrow_treatment", rows[0])
 
-
 class TestAdversarial(unittest.TestCase):
     def test_precise_case_counts_attacks(self):
         c = adversarial._run_case_precise(
             seed=1, attacker_fraction=0.5, neighbor_compromised=2,
             peer_density=10, radar_lag_key="no_radar", trials=5,
         )
-        self.assertEqual(c.attacks, 25)  # 5 attackers * 5 trials
+        self.assertEqual(c.attacks, 25)
         self.assertGreaterEqual(c.accepted + c.quarantined, c.attacks)
 
     def test_factor_grid_coverage(self):
-        # Smoke: ensure module exposes required factor ranges.
         self.assertEqual(adversarial.ATTACKER_FRACTIONS[0], 0.10)
         self.assertEqual(adversarial.ATTACKER_FRACTIONS[-1], 0.80)
         self.assertEqual(adversarial.NEIGHBOR_COMPROMISED_COUNTS, (0, 1, 2, 3, 4, 5, 6))
         self.assertTrue(any(x["key"] == "lag_after_ttl" for x in adversarial.RADAR_LAG_SCENARIOS))
-
 
 class TestRainfallRetrieval(unittest.TestCase):
     def test_build_url_has_required_params(self):
@@ -111,8 +106,7 @@ class TestRainfallRetrieval(unittest.TestCase):
             self.assertTrue(result.csv_path.exists())
             self.assertTrue(result.metadata_path.exists())
             self.assertEqual(result.row_count, 24)
-            self.assertTrue(result.missing_intervals)  # count mismatch expected
-
+            self.assertTrue(result.missing_intervals)
 
 class TestRainfallReplay(unittest.TestCase):
     def test_synthetic_fallback_labeled(self):
@@ -146,7 +140,6 @@ class TestRainfallReplay(unittest.TestCase):
             self.assertIn("gridded weather-context replay", md)
             self.assertIn("not rooftop ground truth", md)
 
-
 class TestConsistencyFixtureBuilder(unittest.TestCase):
     def test_fixture_has_steps_and_neighbors(self):
         req = __import__("sim.consistency", fromlist=["build_fixture_request"]).build_fixture_request()
@@ -160,7 +153,6 @@ class TestConsistencyFixtureBuilder(unittest.TestCase):
         result = mod.run_python(req)
         self.assertEqual(len(result["decisions"]), sum(1 for s in req["steps"] if s["type"] == "reading"))
         self.assertGreater(len(result["resolutions"]), 0)
-
 
 if __name__ == "__main__":
     unittest.main()

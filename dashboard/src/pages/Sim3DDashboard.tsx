@@ -121,19 +121,19 @@ export default function Sim3DDashboard() {
         title="3D Urban Water Simulation Studio (SIMULATED)"
         note={activeSpec?.description ?? 'Interactive 3D simulation backed by real Go verification, water accounting, WIS, Rainwater Bank allocation, and credit ledger.'}
         actions={
-          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-            <Button variant={mode === 'building' ? 'primary' : 'default'} onClick={() => setMode('building')}>Building & Sources 3D</Button>
-            <Button variant={mode === 'rainwater' ? 'primary' : 'default'} onClick={() => setMode('rainwater')}>Rainwater Trust 3D</Button>
-            <Button variant={mode === 'accounting' ? 'primary' : 'default'} onClick={() => setMode('accounting')}>Accounting & WIS 3D</Button>
-            <Button variant={mode === 'allocation' ? 'primary' : 'default'} onClick={() => setMode('allocation')}>Bank & Allocation 3D</Button>
-            <Button variant={mode === 'credits' ? 'primary' : 'default'} onClick={() => setMode('credits')}>Credit Ledger 3D</Button>
-            <Button variant={mode === 'city' ? 'primary' : 'default'} onClick={() => setMode('city')}>City & Twin 3D</Button>
+          <div className="segments" role="group" aria-label="3D view mode" style={{ flexWrap: 'wrap' }}>
+            <button className={mode === 'building' ? 'on' : ''} onClick={() => setMode('building')}>Building</button>
+            <button className={mode === 'rainwater' ? 'on' : ''} onClick={() => setMode('rainwater')}>Rainwater</button>
+            <button className={mode === 'accounting' ? 'on' : ''} onClick={() => setMode('accounting')}>Accounting</button>
+            <button className={mode === 'allocation' ? 'on' : ''} onClick={() => setMode('allocation')}>Allocation</button>
+            <button className={mode === 'credits' ? 'on' : ''} onClick={() => setMode('credits')}>Credits</button>
+            <button className={mode === 'city' ? 'on' : ''} onClick={() => setMode('city')}>City</button>
           </div>
         }
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'end', marginBottom: '1rem' }}>
-          <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.85rem', minWidth: '280px' }}>
-            <span>Scenario (All Cases & Combined Cases)</span>
+          <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.8rem', fontWeight: 600, minWidth: '280px' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9.5px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--muted)' }}>Scenario (All Cases &amp; Combined Cases)</span>
             <select value={selectedSc} onChange={(e) => setSelectedSc(e.target.value)}>
               {combinedCases.length > 0 && (
                 <optgroup label="Combined Multi-Domain Cases">
@@ -145,29 +145,29 @@ export default function Sim3DDashboard() {
               </optgroup>
             </select>
           </label>
-          <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.85rem' }}>
-            <span>Rain (mm)</span>
-            <input type="number" value={rainMM} onChange={(e) => setRainMM(e.target.value)} style={{ width: '76px' }} />
+          <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.8rem', fontWeight: 600 }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9.5px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--muted)' }}>Rain (mm)</span>
+            <input type="number" value={rainMM} onChange={(e) => setRainMM(e.target.value)} style={{ width: 84 }} />
           </label>
-          <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.85rem' }}>
-            <span>Muni (0–1)</span>
-            <input type="number" step="0.1" min="0" max="1" value={muniFactor} onChange={(e) => setMuniFactor(e.target.value)} style={{ width: '76px' }} />
+          <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.8rem', fontWeight: 600 }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9.5px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--muted)' }}>Muni (0–1)</span>
+            <input type="number" step="0.1" min="0" max="1" value={muniFactor} onChange={(e) => setMuniFactor(e.target.value)} style={{ width: 84 }} />
           </label>
-          <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.85rem' }}>
-            <span>Demand</span>
-            <input type="number" step="0.1" min="0.2" max="3" value={demandMult} onChange={(e) => setDemandMult(e.target.value)} style={{ width: '70px' }} />
+          <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.8rem', fontWeight: 600 }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9.5px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--muted)' }}>Demand</span>
+            <input type="number" step="0.1" min="0.2" max="3" value={demandMult} onChange={(e) => setDemandMult(e.target.value)} style={{ width: 76 }} />
           </label>
-          <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.85rem' }}>
-            <span>Seed</span>
-            <input type="number" value={seed} onChange={(e) => setSeed(e.target.value)} style={{ width: '68px' }} />
+          <label style={{ display: 'grid', gap: '0.3rem', fontSize: '0.8rem', fontWeight: 600 }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9.5px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--muted)' }}>Seed</span>
+            <input type="number" value={seed} onChange={(e) => setSeed(e.target.value)} style={{ width: 76 }} />
           </label>
           <label style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', fontSize: '0.85rem' }}>
             <input type="checkbox" checked={injectFault} onChange={(e) => setInjectFault(e.target.checked)} />
             <span>Faults</span>
           </label>
-          <Button variant="primary" onClick={() => void start(false)}>Start 3D</Button>
+          <Button variant="accent" onClick={() => void start(false)}>Start 3D</Button>
           <Button onClick={() => void step()} disabled={!run || run.status === 'COMPLETED'}>Step +1h</Button>
-          <Button onClick={() => void start(true)}>Run All & Evaluate</Button>
+          <Button onClick={() => void start(true)}>Run All &amp; Evaluate</Button>
           <Button onClick={() => void evaluate()} disabled={!run}>Evaluate</Button>
         </div>
 

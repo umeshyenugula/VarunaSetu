@@ -6,36 +6,28 @@ import (
 	"time"
 )
 
-// Config holds every tunable of the verifier. Use DefaultConfig for the
-// specified defaults; a zero Config is not valid.
 type Config struct {
-	// Physical bound: R_max = Alpha*RadarMM + BetaMM.
-	Alpha  float64 // default 1.15
-	BetaMM float64 // default 2.0
+	Alpha  float64
+	BetaMM float64
 
-	// Peer window.
-	MinPeers         int           // default 4
-	PeerMaxAge       time.Duration // default 10m; a peer is eligible when age <= PeerMaxAge
-	WindowMaxDevices int           // default 128 (assumption: spec only says "bounded")
+	MinPeers         int
+	PeerMaxAge       time.Duration
+	WindowMaxDevices int
 
-	// Robust score: Z = ZScale*|R_obs-M| / (MAD+MADFloorMM); outlier if Z > OutlierZ.
-	ZScale     float64 // default 0.6745
-	MADFloorMM float64 // default 0.15
-	OutlierZ   float64 // default 3.5
+	ZScale     float64
+	MADFloorMM float64
+	OutlierZ   float64
 
-	// Peer rain / coherence.
-	PeerRainMM       float64 // default 2.0; median >= this means "peers report rain"
-	CoherenceAbsMM   float64 // default 1.0
-	CoherenceRelFrac float64 // default 0.25; coherent if spread <= max(CoherenceAbsMM, CoherenceRelFrac*median)
+	PeerRainMM       float64
+	CoherenceAbsMM   float64
+	CoherenceRelFrac float64
 
-	// Escrow.
-	RadarDryMM         float64       // default 0.5; radar is "dry" when RadarMM <= this; a later radar > this corroborates
-	EscrowTTL          time.Duration // default 15m
-	NeighborMinCells   int           // default 2
-	NeighborMinDevices int           // default 3
+	RadarDryMM         float64
+	EscrowTTL          time.Duration
+	NeighborMinCells   int
+	NeighborMinDevices int
 }
 
-// DefaultConfig returns the specified defaults.
 func DefaultConfig() Config {
 	return Config{
 		Alpha:  1.15,
@@ -60,7 +52,6 @@ func DefaultConfig() Config {
 	}
 }
 
-// Validate reports the first problem found in c, or nil.
 func (c Config) Validate() error {
 	nonNeg := func(name string, v float64) error {
 		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
@@ -78,7 +69,7 @@ func (c Config) Validate() error {
 		nonNeg("Alpha", c.Alpha),
 		nonNeg("BetaMM", c.BetaMM),
 		pos("ZScale", c.ZScale),
-		pos("MADFloorMM", c.MADFloorMM), // must be > 0: it is the divisor floor
+		pos("MADFloorMM", c.MADFloorMM),
 		pos("OutlierZ", c.OutlierZ),
 		nonNeg("PeerRainMM", c.PeerRainMM),
 		nonNeg("CoherenceAbsMM", c.CoherenceAbsMM),

@@ -46,7 +46,6 @@ func main() {
 	webRoot, _ := fs.Sub(embeddedWeb, "web")
 	mux.Handle("/", http.FileServer(http.FS(webRoot)))
 
-	// Support both /api/v1/... and /api/api/v1/...
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/api/") {
 			r2 := *r

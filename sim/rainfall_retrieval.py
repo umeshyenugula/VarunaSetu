@@ -30,8 +30,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
-# Verified against https://open-meteo.com/en/docs/historical-weather-api
-# and https://archive-api.open-meteo.com/v1/archive on 2026-11-07.
 API_BASE = "https://archive-api.open-meteo.com/v1/archive"
 DEFAULT_LATITUDE = 17.5449
 DEFAULT_LONGITUDE = 78.3864
@@ -39,10 +37,9 @@ DEFAULT_START_DATE = "2025-07-01"
 DEFAULT_END_DATE = "2025-09-30"
 DEFAULT_TIMEZONE = "Asia/Kolkata"
 DEFAULT_HOURLY = ("rain", "precipitation")
-EXPECTED_HOURLY_ROWS = 2208  # 92 days * 24 hours
+EXPECTED_HOURLY_ROWS = 2208
 
 USER_AGENT = "HydroLedger-Phase2/1.0 (research simulation; contact: local repo)"
-
 
 @dataclass(frozen=True)
 class RetrievalResult:
@@ -58,7 +55,6 @@ class RetrievalResult:
     missing_intervals: list[str]
     status: str
 
-
 def _sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -66,10 +62,8 @@ def _sha256_file(path: Path) -> str:
             digest.update(chunk)
     return digest.hexdigest()
 
-
 def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
 
 def build_request_url(
     latitude: float = DEFAULT_LATITUDE,
@@ -88,7 +82,6 @@ def build_request_url(
         "timezone": timezone_name,
     }
     return API_BASE + "?" + urllib.parse.urlencode(params)
-
 
 def _fetch_with_retry(
     url: str,
@@ -111,11 +104,9 @@ def _fetch_with_retry(
                 return body
         except urllib.error.HTTPError as exc:
             last_error = exc
-            # 4xx except 429/408 are unlikely to succeed on retry.
             retryable = exc.code in (408, 429) or exc.code >= 500
             if not retryable or attempt == max_attempts:
                 raise
-            # Respect Retry-After when present.
             retry_after = exc.headers.get("Retry-After")
             sleep_s = backoff
             if retry_after:
@@ -142,16 +133,11 @@ def _fetch_with_retry(
     assert last_error is not None
     raise last_error
 
-
 def _expected_times(start_date: str, end_date: str) -> list[str]:
-    # Open-Meteo returns local ISO timestamps like 2025-07-01T00:00 for the
-    # requested timezone. We validate by counting and by checking sequence order
-    # and hourly spacing in the returned local strings.
     start = datetime.fromisoformat(start_date)
     end = datetime.fromisoformat(end_date)
     count = int(((end - start).days + 1) * 24)
     return [f"<{count} hourly local timestamps expected>"]
-
 
 def _find_missing_intervals(times: Sequence[str]) -> list[str]:
     if not times:
@@ -160,7 +146,6 @@ def _find_missing_intervals(times: Sequence[str]) -> list[str]:
     parsed: list[datetime] = []
     for value in times:
         try:
-            # Accept both "2025-07-01T00:00" and full ISO forms.
             parsed.append(datetime.fromisoformat(value.replace("Z", "+00:00")))
         except ValueError:
             missing.append(f"unparseable timestamp: {value!r}")
@@ -172,12 +157,10 @@ def _find_missing_intervals(times: Sequence[str]) -> list[str]:
         if delta <= timedelta(0):
             missing.append(f"non-increasing interval: {prev.isoformat()} -> {curr.isoformat()}")
         else:
-            # Report gap size; do not fill.
             missing.append(
                 f"gap of {delta.total_seconds() / 3600:.1f}h: {prev.isoformat()} -> {curr.isoformat()}"
             )
     return missing
-
 
 def _tidy_csv_rows(payload: dict[str, Any]) -> tuple[list[str], list[list[Any]]]:
     hourly = payload.get("hourly") or {}
@@ -212,7 +195,6 @@ def _tidy_csv_rows(payload: dict[str, Any]) -> tuple[list[str], list[list[Any]]]
         rows.append(row)
     return header, rows
 
-
 def retrieve(
     output_dir: Path,
     *,
@@ -236,7 +218,6 @@ def retrieve(
     if allow_cached and not force and raw_path.exists():
         raw_bytes = raw_path.read_bytes()
         cached = True
-        # Preserve original retrieval metadata if present.
         if metadata_path.exists():
             try:
                 old = json.loads(metadata_path.read_text(encoding="utf-8"))
@@ -324,7 +305,6 @@ def retrieve(
         status=status,
     )
 
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Retrieve Open-Meteo archive rainfall for Phase 2.")
     parser.add_argument(
@@ -361,7 +341,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.offline:
             print(f"OFFLINE retrieval failed: {exc}", file=sys.stderr)
             return 2
-        # Try cached fallback.
         out = Path(args.output_dir)
         raw = out / "open_meteo_archive_raw.json"
         if raw.exists():
@@ -378,7 +357,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 allow_cached=True,
                 timeout=args.timeout,
             )
-            result = result  # cached path
+            result = result
         else:
             print(f"Retrieval failed and no cache exists: {exc}", file=sys.stderr)
             return 1
@@ -394,7 +373,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  - {item}")
         return 0 if result.status.startswith("WARN") else 1
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

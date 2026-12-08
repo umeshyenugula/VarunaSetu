@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// EvaluateRun compares reported telemetry decisions against hidden simulation
-// ground truth and computes confusion matrix & operational metrics.
 func EvaluateRun(run *SimulationRun) EvaluationReport {
 	gt := run.GroundTruthSnapshot()
 	run.mu.RLock()

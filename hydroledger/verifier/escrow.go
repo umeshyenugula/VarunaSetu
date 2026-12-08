@@ -6,11 +6,6 @@ import (
 	"time"
 )
 
-// SetNeighbors configures which cells may corroborate escrows held in cellID.
-// It replaces any earlier list for cellID. The relation is directed (listing B
-// as a neighbor of A says nothing about A being a neighbor of B). Empty ids,
-// duplicates and cellID itself are dropped. No geometry (such as H3) is
-// involved: callers supply the neighbor lists.
 func (v *Verifier) SetNeighbors(cellID string, neighbors []string) {
 	if cellID == "" {
 		return
@@ -31,7 +26,6 @@ func (v *Verifier) SetNeighbors(cellID string, neighbors []string) {
 	v.nbMu.Unlock()
 }
 
-// PendingEscrows returns the number of escrows not yet resolved.
 func (v *Verifier) PendingEscrows() int {
 	n := 0
 	for _, c := range v.cellsSnapshot() {
@@ -52,9 +46,6 @@ func (v *Verifier) cellsSnapshot() []*cell {
 	return cs
 }
 
-// corroborateByRadar marks pending escrows confirmed by a radar reading taken
-// at ts: the reading must be strictly later than the escrowed one and within
-// the TTL. c.mu must be held.
 func (c *cell) corroborateByRadar(ts time.Time, ttl time.Duration) {
 	for i := range c.escrows {
 		e := &c.escrows[i]
@@ -67,23 +58,6 @@ func (c *cell) corroborateByRadar(ts time.Time, ttl time.Duration) {
 	}
 }
 
-// ResolveEscrows resolves pending escrows as of now and returns the ones that
-// were resolved, ordered by cell, reading time, then device. Each escrow is
-// returned exactly once; unresolved escrows stay pending.
-//
-// For each escrow whose reading is not later than now:
-//   - corroborated by a later radar reading above Config.RadarDryMM seen by
-//     Evaluate within the TTL: ACCEPT / ESCROW_CORROBORATED (even if now is past
-//     the TTL, because the radar evidence arrived in time);
-//   - otherwise, if now - reading time > Config.EscrowTTL:
-//     QUARANTINE / ESCROW_EXPIRED_UNCORROBORATED;
-//   - otherwise, if at least Config.NeighborMinCells configured neighbor cells
-//     each have at least Config.NeighborMinDevices devices observed within
-//     Config.PeerMaxAge of now with a median >= Config.PeerRainMM:
-//     ACCEPT / ESCROW_CORROBORATED;
-//   - otherwise the escrow stays pending.
-//
-// Callers must call this periodically; nothing else resolves or expires escrows.
 func (v *Verifier) ResolveEscrows(now time.Time) []Resolution {
 	now = now.Round(0)
 	v.sweepMu.Lock()
@@ -97,8 +71,7 @@ func (v *Verifier) ResolveEscrows(now time.Time) []Resolution {
 		if pending == 0 {
 			continue
 		}
-		// Neighbor cells are inspected without holding c.mu, and never while
-		// holding another cell's lock, so no two cell locks are ever nested.
+
 		nbOK := v.neighborsCorroborate(c.id, now)
 
 		c.mu.Lock()
@@ -120,7 +93,7 @@ func (v *Verifier) ResolveEscrows(now time.Time) []Resolution {
 			}
 			out = append(out, res)
 		}
-		clear(c.escrows[len(kept):]) // drop references held by the tail
+		clear(c.escrows[len(kept):])
 		c.escrows = kept
 		c.mu.Unlock()
 	}
@@ -135,8 +108,6 @@ func (v *Verifier) ResolveEscrows(now time.Time) []Resolution {
 	return out
 }
 
-// neighborsCorroborate reports whether enough configured neighbors of cellID
-// show rain as of now.
 func (v *Verifier) neighborsCorroborate(cellID string, now time.Time) bool {
 	cfg := &v.cfg
 	v.nbMu.RLock()

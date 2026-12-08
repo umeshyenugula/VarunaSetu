@@ -11,8 +11,6 @@ import (
 	"hydroledger-prototype/hydroledger/verifier/spatial"
 )
 
-// rainingCell inserts n devices' readings in cell at ts, each implying
-// 20 L / (10 m2 * 0.8) = 2.5 mm, i.e. at or above PeerRainMM (2.0).
 func rainingCell(t *testing.T, db *sql.DB, cell string, n int, ts time.Time, tag string) {
 	t.Helper()
 	for i := 0; i < n; i++ {
@@ -89,7 +87,7 @@ func TestNeighborCorroboration(t *testing.T) {
 		for i, c := range nbs[:3] {
 			for j := 0; j < 4; j++ {
 				tel := testTelemetry(c, 0)
-				tel.ClaimedLitres = 0.4 // 0.05 mm: dry
+				tel.ClaimedLitres = 0.4
 				insertReadingRow(t, env.DB, fmt.Sprintf("dry-%d-%d", i, j), "bldg-1", base.Add(time.Minute), tel, fmt.Sprintf("kd-%d-%d", i, j))
 			}
 		}
@@ -105,7 +103,7 @@ func TestNeighborCorroboration(t *testing.T) {
 		env, _, nbs, eid := setup(t)
 		rainingCell(t, env.DB, nbs[0], 3, base.Add(time.Minute), "nA")
 		rainingCell(t, env.DB, nbs[1], 3, base.Add(time.Minute), "nB")
-		// Sweep 11 minutes after the neighbour readings (still inside escrow TTL).
+
 		if err := env.Server.Sweep(ctx, base.Add(12*time.Minute)); err != nil {
 			t.Fatal(err)
 		}
@@ -141,8 +139,6 @@ func TestNeighborCorroboration(t *testing.T) {
 	})
 }
 
-// Error-path contract: rejected telemetry must answer with a client error and
-// the verifier's verdict, and a QUARANTINEd claim must not lock capacity.
 func TestRejectedAndQuarantinedTelemetry(t *testing.T) {
 	_, env, h, cell := setupIntegration(t)
 	kp := mustKeyForEnrolled(t, env, "dev-r")
@@ -166,7 +162,7 @@ func TestRejectedAndQuarantinedTelemetry(t *testing.T) {
 	}
 
 	over := testTelemetry(cell, 0)
-	over.ClaimedLitres = 20000 // more than the 10000 L tank can take
+	over.ClaimedLitres = 20000
 	code, body := post(over, "r2")
 	if code != 422 {
 		t.Fatalf("tank overflow claim: got %d %v, want 422", code, body)
@@ -175,8 +171,6 @@ func TestRejectedAndQuarantinedTelemetry(t *testing.T) {
 		t.Fatalf("tank overflow reason: %v", body)
 	}
 
-	// Quarantined (no peers, 50 mm claimed vs 2 mm radar bound) is recorded but
-	// reserves nothing.
 	q := testTelemetry(cell, 0)
 	q.ClaimedLitres = 400
 	if code, body := post(q, "r3"); code != 201 {
@@ -186,7 +180,6 @@ func TestRejectedAndQuarantinedTelemetry(t *testing.T) {
 		t.Fatalf("quarantined claim reserved %v L, want 0", got)
 	}
 
-	// An accepted claim does reserve.
 	ok := testTelemetry(cell, 5)
 	ok.ClaimedLitres = 20
 	if code, body := post(ok, "r4"); code != 201 {
@@ -196,8 +189,6 @@ func TestRejectedAndQuarantinedTelemetry(t *testing.T) {
 		t.Fatalf("accepted claim reserved %v L, want 20", got)
 	}
 
-	// Unknown building is a 404, and a claim above the remaining reservable
-	// capacity is a 409 (not a 500).
 	ghost := testTelemetry(cell, 5)
 	ghost.BuildingID = "no-such-building"
 	if code, _ := post(ghost, "r5"); code != 404 {
@@ -207,7 +198,7 @@ func TestRejectedAndQuarantinedTelemetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	big := testTelemetry(cell, 5)
-	big.ClaimedLitres = 20 // 20 reserved + 20 > 30
+	big.ClaimedLitres = 20
 	if code, _ := post(big, "r6"); code != 409 {
 		t.Fatalf("over reservable capacity: got %d, want 409", code)
 	}

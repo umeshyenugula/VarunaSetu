@@ -9,47 +9,34 @@ import CityIntelligence from './pages/CityIntelligence';
 import CreditExplorer from './pages/CreditExplorer';
 import DigitalTwin from './pages/DigitalTwin';
 import Escrows from './pages/Escrows';
+import GeospatialAnalytics from './pages/GeospatialAnalytics';
+import Landing from './pages/Landing';
 import Ledger from './pages/Ledger';
 import MapView from './pages/MapView';
+import MLIntelligence from './pages/MLIntelligence';
 import Overview from './pages/Overview';
 import RainwaterBank from './pages/RainwaterBank';
 import Readings from './pages/Readings';
 import Sensors from './pages/Sensors';
+import Sim3DDashboard from './pages/Sim3DDashboard';
+import WaterIntelligence from './pages/WaterIntelligence';
 import { buildHash, useRoute } from './router';
+import { NAV, type NavRoute, type RouteId } from './routes';
 import { backend } from './simulator/api';
 import Simulator from './simulator/Simulator';
 import { Banner, Button, LinkButton, PageHeader, Skeleton } from './ui';
 
-type RouteId = 'story' | 'overview' | 'map' | 'readings' | 'escrows' | 'ledger' | 'buildings' | 'accounting' | 'sensors' | 'bank' | 'allocation' | 'credits' | 'twin' | 'city';
-interface Route { id: RouteId; label: string; group: string; title: string; description: string }
-
-const ROUTES: Route[] = [
-  { id: 'story', label: 'Story', group: 'Simulation', title: 'Story simulation', description: 'Run a rainfall scenario end to end and watch the backend verify it, step by step.' },
-  { id: 'overview', label: 'Overview', group: 'Monitoring', title: 'Overview', description: 'System health at a glance, calculated by the backend.' },
-  { id: 'map', label: 'Map', group: 'Monitoring', title: 'Map', description: 'H3 cells coloured by their verification state.' },
-  { id: 'readings', label: 'Readings', group: 'Monitoring', title: 'Readings', description: 'Every telemetry reading with the verdict the backend reached.' },
-  { id: 'escrows', label: 'Escrows', group: 'Monitoring', title: 'Escrows', description: 'Readings held back until neighbours or radar corroborate them.' },
-  { id: 'ledger', label: 'Ledger', group: 'Monitoring', title: 'Audit ledger', description: 'Tamper-evident record of every decision.' },
-  { id: 'buildings', label: 'Buildings & Sources', group: 'Building Ops', title: 'Building management', description: 'Register buildings, water sources, and calibrated storage tanks.' },
-  { id: 'accounting', label: 'Water Accounting', group: 'Building Ops', title: 'Building water account', description: 'Reconcile inflows, consumption, storage changes, and unexplained differences.' },
-  { id: 'sensors', label: 'Sensor Health', group: 'Building Ops', title: 'Sensor health & maintenance', description: 'Device connectivity, drift warnings, calibration status, and revocation.' },
-  { id: 'bank', label: 'Rainwater Bank', group: 'Rainwater Bank', title: 'Operational Rainwater Bank', description: 'Eligible surplus discovery, demand matching, and evidence-backed settlements.' },
-  { id: 'allocation', label: 'Allocation', group: 'Rainwater Bank', title: 'Spatial-graph allocation', description: 'Separate tanker routing and hydraulic overflow feasibility with manual approval.' },
-  { id: 'credits', label: 'Water Credits', group: 'Rainwater Bank', title: 'Verifiable water credit ledger', description: 'Evidence-backed, hash-chained incentive ledger separate from telemetry audit.' },
-  { id: 'twin', label: 'Digital Twin', group: 'City & Twin', title: 'Urban water digital twin', description: 'Run 14+ configurable water-stress and fault scenarios with ground-truth evaluation.' },
-  { id: 'city', label: 'City Intelligence', group: 'City & Twin', title: 'City water intelligence', description: 'Privacy-safe H3 spatial aggregation across participating buildings.' },
-];
-
 export default function App() {
   const { segments } = useRoute();
   const head = segments[0] === 'operations' ? 'overview' : segments[0]; // old bookmark
-  const route = (ROUTES.find((r) => r.id === head)?.id ?? 'story') as RouteId;
-  const current = ROUTES.find((r) => r.id === route) as Route;
-  const groups = [...new Set(ROUTES.map((r) => r.group))];
-  const monitoring = current.group === 'Monitoring';
+  // The root hash (#/) is the landing page; anything unrecognised still falls back to the story.
+  const route = (segments.length === 0 ? 'home' : NAV.find((r) => r.id === head)?.id ?? 'story') as RouteId | 'home';
+  const current = NAV.find((r) => r.id === route) as NavRoute;
+  const groups = [...new Set(NAV.map((r) => r.group))];
+  const monitoring = current?.group === 'Monitoring';
   const data = useLiveData(monitoring ? route : null);
 
-  useEffect(() => { document.title = `${current.title} · VarunaSetu`; }, [current.title]);
+  useEffect(() => { document.title = route === 'home' ? 'VarunaSetu · Urban water verification' : `${current.title} · VarunaSetu`; }, [current?.title, route]);
   // The docs used to be a dashboard screen (#/docs/...). They are a page of their own now, so old links move over.
   useEffect(() => { if (head === 'docs') window.location.replace(`${docsUrl()}#/${segments.slice(1).join('/')}`); }, [head, segments]);
 
@@ -57,16 +44,20 @@ export default function App() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <a href={buildHash(['story'])} aria-label="VarunaSetu, home"><Wordmark className="wordmark" /></a>
+          <a href={buildHash([])} aria-label="VarunaSetu, home"><Wordmark className="wordmark" /></a>
           <span>Urban water verification</span>
         </div>
         <nav aria-label="Screens">
           {groups.map((group) => (
             <div className="nav-group" key={group}>
               <div className="nav-title">{group}</div>
-              {ROUTES.filter((r) => r.group === group).map((r) => {
+              {NAV.filter((r) => r.group === group).map((r) => {
                 const on = r.id === route;
-                return <a key={r.id} href={buildHash([r.id])} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>{r.label}</a>;
+                return (
+                  <a key={r.id} href={buildHash([r.id])} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
+                    <span className="nav-idx" aria-hidden="true">{r.index}</span>{r.label}
+                  </a>
+                );
               })}
             </div>
           ))}
@@ -79,19 +70,24 @@ export default function App() {
         <ApiStatus />
       </aside>
 
-      <main className="main" key={route}>
-        <PageHeader
-          title={current.title}
-          description={current.description}
-          actions={
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              {monitoring && <Button onClick={data.refresh} disabled={data.loading}>{data.loading ? 'Loading…' : 'Refresh'}</Button>}
-              <LinkButton href={`http://localhost:8091/?dashboard=${encodeURIComponent(window.location.origin)}`} variant="primary">Open 3D Simulator ↗</LinkButton>
-              <LinkButton href={simulatorUrl()}>Open Simulator ↗</LinkButton>
-            </div>
-          }
-        />
-        {route === 'story' ? <Simulator /> : monitoring ? <Monitoring data={data}>{screen(route, data)}</Monitoring> : platformScreen(route)}
+      <main className={`main${route === 'home' ? ' main-landing' : ''}`} key={route as string}>
+        {route === 'home' ? <Landing /> : (
+          <>
+            <PageHeader
+              title={current.title}
+              description={current.description}
+              kicker={{ index: current.index, group: current.group }}
+              actions={
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  {monitoring && <Button onClick={data.refresh} disabled={data.loading}>{data.loading ? 'Loading…' : 'Refresh'}</Button>}
+                  <LinkButton variant="primary" href={`http://localhost:8091/?dashboard=${encodeURIComponent(window.location.origin)}`}>Open 3D Simulator ↗</LinkButton>
+                  <LinkButton href={simulatorUrl()}>Open Simulator ↗</LinkButton>
+                </div>
+              }
+            />
+            {route === 'story' ? <Simulator /> : monitoring ? <Monitoring data={data}>{screen(route, data)}</Monitoring> : platformScreen(route)}
+          </>
+        )}
       </main>
     </div>
   );
@@ -113,11 +109,15 @@ function platformScreen(route: RouteId): ReactNode {
     case 'buildings': return <Buildings />;
     case 'accounting': return <Accounting />;
     case 'sensors': return <Sensors />;
+    case 'water-intel': return <WaterIntelligence />;
+    case 'ml-intel': return <MLIntelligence />;
+    case 'geo-analytics': return <GeospatialAnalytics />;
     case 'bank': return <RainwaterBank />;
     case 'allocation': return <AllocationExplorer />;
     case 'credits': return <CreditExplorer />;
     case 'twin': return <DigitalTwin />;
     case 'city': return <CityIntelligence />;
+    case 'sim3d': return <Sim3DDashboard />;
     default: return null;
   }
 }

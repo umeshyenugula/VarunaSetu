@@ -1,0 +1,209 @@
+{
+  "trained_at": "2026-12-07T19:38:01Z",
+  "dataset_rows": 15000,
+  "models": [
+    {
+      "model_id": "ml-rain-v1",
+      "model_name": "Rainfall Horizon Forecaster (1h-24h)",
+      "model_type": "Ridge-Regularized AR(4) + Exponential Horizon Decay",
+      "why_chosen": "Captures short-term storm autocorrelation and ramp rate while L2 regularization prevents overfitting single-cell radar spikes.",
+      "version": "1.0",
+      "feature_version": "ml-feat-v1.0",
+      "status": "ACTIVE",
+      "drift_status": "NOMINAL",
+      "advisory_only": true,
+      "trained_at": "2026-12-07T19:38:01Z",
+      "weights": {
+        "ar4_ridge": [
+          1.25569,
+          -0.06689,
+          -0.59872,
+          -0.48608,
+          -0.32351
+        ]
+      },
+      "eval_metrics": {
+        "mae_mm": 2.1366,
+        "rmse_mm": 2.489,
+        "train_samples": 10,
+        "test_samples": 5
+      }
+    },
+    {
+      "model_id": "ml-demand-v1",
+      "model_name": "Water Demand Forecaster (Daily/Weekly)",
+      "model_type": "Grid-Tuned EWMA + Occupancy Prior Fallback",
+      "why_chosen": "Adapts rapidly to recent building consumption shifts while remaining stable under sparse history.",
+      "version": "1.0",
+      "feature_version": "ml-feat-v1.0",
+      "status": "ACTIVE",
+      "drift_status": "NOMINAL",
+      "advisory_only": true,
+      "trained_at": "2026-12-07T19:38:01Z",
+      "weights": {
+        "alpha": 0.2
+      },
+      "eval_metrics": {
+        "mae_l": 897.49,
+        "rmse_l": 1156.88,
+        "best_alpha": 0.2,
+        "train_samples": 13,
+        "test_samples": 6
+      }
+    },
+    {
+      "model_id": "ml-leak-anom-v1",
+      "model_name": "Multivariate Leakage & Balance Anomaly",
+      "model_type": "Robust Median/MAD Multivariate Z-Score Detector",
+      "why_chosen": "Median and MAD scaling resist contamination from unverified spikes in raw telemetry, unlike mean/std.",
+      "version": "1.0",
+      "feature_version": "ml-feat-v1.0",
+      "status": "ACTIVE",
+      "drift_status": "NOMINAL",
+      "advisory_only": true,
+      "trained_at": "2026-12-07T19:38:01Z",
+      "weights": {
+        "med_residual_mm": 0.0547,
+        "mad_residual_mm": 0.046
+      },
+      "eval_metrics": {
+        "precision": 0.3615,
+        "recall": 1.0,
+        "f1": 0.531,
+        "accuracy": 0.9396,
+        "samples": 4500
+      }
+    },
+    {
+      "model_id": "ml-sensor-v1",
+      "model_name": "Sensor Health Intelligence",
+      "model_type": "Flatline Variance + Step-Spike Change-Point Detector",
+      "why_chosen": "Physical stuck-at-constant flatlines and abrupt telemetry jumps have sharp deterministic signatures.",
+      "version": "1.0",
+      "feature_version": "ml-feat-v1.0",
+      "status": "ACTIVE",
+      "drift_status": "NOMINAL",
+      "advisory_only": true,
+      "trained_at": "2026-12-07T19:38:01Z",
+      "weights": {
+        "spike_ratio": 0.85,
+        "flatline_window": 3
+      },
+      "eval_metrics": {
+        "precision": 0.0685,
+        "recall": 0.0649,
+        "f1": 0.0667,
+        "accuracy": 0.9378,
+        "samples": 4500
+      }
+    },
+    {
+      "model_id": "ml-wq-v1",
+      "model_name": "Water Quality Anomaly Screening",
+      "model_type": "WHO/BIS Multi-Parameter Bound Classifier",
+      "why_chosen": "Interpretable regulatory screening thresholds for pH, TDS, turbidity, and conductivity; never certifies potability.",
+      "version": "1.0",
+      "feature_version": "ml-feat-v1.0",
+      "status": "ACTIVE",
+      "drift_status": "NOMINAL",
+      "advisory_only": true,
+      "trained_at": "2026-12-07T19:38:01Z",
+      "weights": {
+        "ph_range": [
+          6.5,
+          8.5
+        ],
+        "tds_max": 500,
+        "turbidity_max": 5.0
+      },
+      "eval_metrics": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0,
+        "samples": 6
+      }
+    },
+    {
+      "model_id": "ml-shortage-v1",
+      "model_name": "Supply Shortage Risk Predictor",
+      "model_type": "Logistic Sigmoid Coverage-Ratio Classifier",
+      "why_chosen": "Produces calibrated shortage probabilities [0, 1] directly from storage/supply-to-demand coverage ratio.",
+      "version": "1.0",
+      "feature_version": "ml-feat-v1.0",
+      "status": "ACTIVE",
+      "drift_status": "NOMINAL",
+      "advisory_only": true,
+      "trained_at": "2026-12-07T19:38:01Z",
+      "weights": {
+        "w": -3.306,
+        "b": 2.5624
+      },
+      "eval_metrics": {
+        "brier_score": 0.3383,
+        "accuracy": 0.5122,
+        "train_samples": 10500,
+        "test_samples": 4500
+      }
+    },
+    {
+      "model_id": "ml-rwh-v1",
+      "model_name": "Rooftop Harvesting Efficiency Predictor",
+      "model_type": "Physics-Constrained Linear Runoff Regressor",
+      "why_chosen": "Enforces physical mass balance (rain * area * runoff_coeff) so low collection efficiency flags are auditable.",
+      "version": "1.0",
+      "feature_version": "ml-feat-v1.0",
+      "status": "ACTIVE",
+      "drift_status": "NOMINAL",
+      "advisory_only": true,
+      "trained_at": "2026-12-07T19:38:01Z",
+      "weights": {
+        "effective_efficiency": 0.9986
+      },
+      "eval_metrics": {
+        "learned_efficiency": 0.9986,
+        "mae_l": 21.79,
+        "rmse_l": 42.79,
+        "test_samples": 4162
+      }
+    },
+    {
+      "model_id": "ml-alloc-bridge-v1",
+      "model_name": "Allocation Optimization Bridge",
+      "model_type": "Capacity-Constrained Deterministic Feasibility Bridge",
+      "why_chosen": "Guarantees zero over-allocation against physical tank and delivery limits.",
+      "version": "1.0",
+      "feature_version": "ml-feat-v1.0",
+      "status": "ACTIVE",
+      "drift_status": "NOMINAL",
+      "advisory_only": true,
+      "trained_at": "2026-12-07T19:38:01Z",
+      "weights": {},
+      "eval_metrics": {
+        "feasibility_rate": 1.0,
+        "avg_storage_utilization": 0.173,
+        "samples": 4500
+      }
+    },
+    {
+      "model_id": "ml-gw-v1",
+      "model_name": "Groundwater Trend Forecaster",
+      "model_type": "Sample-Gated OLS Linear Trend Regressor",
+      "why_chosen": "Low-variance linear trend estimation gated on >= 6 observations prevents spurious aquifer forecasts.",
+      "version": "1.0",
+      "feature_version": "ml-feat-v1.0",
+      "status": "ACTIVE",
+      "drift_status": "NOMINAL",
+      "advisory_only": true,
+      "trained_at": "2026-12-07T19:38:01Z",
+      "weights": {
+        "min_samples": 6
+      },
+      "eval_metrics": {
+        "min_samples": 6,
+        "mae_m": 0.05,
+        "slope_m_per_period": 0.15
+      }
+    }
+  ]
+}

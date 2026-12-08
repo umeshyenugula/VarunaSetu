@@ -13,12 +13,10 @@ import (
 	"hydroledger-prototype/hydroledger/verifier/spatial"
 )
 
-// SimulatorConfig enables gated demo endpoints. Off by default.
 type SimulatorConfig struct {
 	Enabled bool
 }
 
-// SimulatorCase describes a judge-facing verification scenario.
 type SimulatorCase struct {
 	ID                string         `json:"id"`
 	Title             string         `json:"title"`
@@ -47,13 +45,13 @@ type provisionDevice struct {
 }
 
 type provisionResponse struct {
-	Simulated     bool              `json:"simulated"`
-	CityName      string            `json:"cityName"`
-	H3Resolution  int               `json:"h3Resolution"`
-	Cells         []string          `json:"cells"`
-	Buildings     []map[string]any `json:"buildings"`
-	Devices       []provisionDevice `json:"devices"`
-	Cases         []SimulatorCase   `json:"cases"`
+	Simulated      bool              `json:"simulated"`
+	CityName       string            `json:"cityName"`
+	H3Resolution   int               `json:"h3Resolution"`
+	Cells          []string          `json:"cells"`
+	Buildings      []map[string]any  `json:"buildings"`
+	Devices        []provisionDevice `json:"devices"`
+	Cases          []SimulatorCase   `json:"cases"`
 	SignerContract struct {
 		Domain        string   `json:"domain"`
 		Encoding      string   `json:"encoding"`
@@ -88,9 +86,9 @@ func (s *Server) simulatorConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"enabled":      true,
-		"simulated":    true,
-		"h3Resolution": spatial.DefaultResolution,
+		"enabled":                true,
+		"simulated":              true,
+		"h3Resolution":           spatial.DefaultResolution,
 		"timestampWindowSeconds": 300,
 		"escrowTTLSeconds":       int(s.cfg.Verifier.Config().EscrowTTL.Seconds()),
 		"notes":                  "Demo endpoints provision sim-* data and use the real verification engine. Real telemetry endpoint requires valid Ed25519 signatures and recent timestamps.",
@@ -142,7 +140,7 @@ func (s *Server) provisionVirtualCity(ctx context.Context) (*provisionResponse, 
 		return nil, err
 	}
 	db := s.cfg.Repository.DB
-	// Demo H3 cells around a real coordinate (Hyderabad) for a convincing virtual city.
+
 	lat, lng := 17.385044, 78.486671
 	center, err := spatial.CellAt(lat, lng, spatial.DefaultResolution)
 	if err != nil {
@@ -163,8 +161,6 @@ func (s *Server) provisionVirtualCity(ctx context.Context) (*provisionResponse, 
 	}
 	defer tx.Rollback()
 
-	// Verification decisions and audit entries are immutable. Each provision
-	// therefore gets a fresh namespace instead of deleting prior simulator data.
 	runIDBytes := make([]byte, 8)
 	if _, err := rand.Read(runIDBytes); err != nil {
 		return nil, fmt.Errorf("generate simulator run id: %w", err)
@@ -258,12 +254,12 @@ func (s *Server) simulatorExpireEscrows(w http.ResponseWriter, r *http.Request) 
 	if !s.simulatorEnabled(w) {
 		return
 	}
-	// Gated demo helper: run expiry sweep as-of an advanced time so judges can observe expiry.
+
 	type req struct {
 		AdvanceMinutes int `json:"advanceMinutes"`
 	}
 	var body req
-	_ = decodeStrict(r, &body) // optional
+	_ = decodeStrict(r, &body)
 	advance := time.Duration(body.AdvanceMinutes) * time.Minute
 	if advance <= 0 {
 		advance = 20 * time.Minute
@@ -275,4 +271,3 @@ func (s *Server) simulatorExpireEscrows(w http.ResponseWriter, r *http.Request) 
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"simulated": true, "expiredAsOf": now, "advanceMinutes": int(advance.Minutes())})
 }
-

@@ -1,5 +1,3 @@
-// Package reputation implements deterministic bounded device reputation,
-// collusion-resistant peer diversity checks, and rain-onset-aware evaluation.
 package reputation
 
 import (
@@ -14,7 +12,7 @@ type Record struct {
 	DeviceID              string    `json:"device_id"`
 	OrganisationID        string    `json:"organisation_id,omitempty"`
 	ModelVersion          string    `json:"model_version"`
-	Score                 float64   `json:"score"` // bounded [0.05, 1.0]
+	Score                 float64   `json:"score"`
 	AcceptedCount         int       `json:"accepted_count"`
 	QuarantinedCount      int       `json:"quarantined_count"`
 	GroundTruthFalseCount int       `json:"ground_truth_false_count"`
@@ -103,8 +101,6 @@ type DiversityResult struct {
 	LimitationNotice string  `json:"limitation_notice"`
 }
 
-// CheckQuorumDiversity prevents duplicated device evidence or single-owner
-// Sybil clusters from satisfying spatial corroboration on their own.
 func CheckQuorumDiversity(peers []PeerMeta, minDistinctDevices, minDistinctOrgs int) DiversityResult {
 	devs := map[string]bool{}
 	orgs := map[string]bool{}
@@ -142,9 +138,6 @@ type OnsetEval struct {
 	Reason             string  `json:"reason"`
 }
 
-// DetectOnset relaxes the early-storm z-score threshold slightly (from 3.5 to 4.5)
-// only when independent rainfall trend is positive, avoiding false rejections of
-// honest first-reporters without blindly accepting arbitrary spikes.
 func DetectOnset(prevRefRainMM, currRefRainMM, peerMedianMM float64) OnsetEval {
 	if currRefRainMM > prevRefRainMM+0.5 && peerMedianMM < 2.0 {
 		return OnsetEval{

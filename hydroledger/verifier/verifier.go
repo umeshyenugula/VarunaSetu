@@ -1,14 +1,3 @@
-// Package verifier classifies rainwater-harvest readings as ACCEPT,
-// PROVISIONAL_ESCROW or QUARANTINE by comparing each claim with a radar-derived
-// physical bound and with recent readings from other devices in the same cell.
-//
-// This is a prototype rebuilt from a written specification. It has not been
-// reviewed for security and offers no protection against Sybil attacks; see
-// HANDOFF.md for assumptions and known limitations.
-//
-// A Verifier is safe for concurrent use. All time arithmetic uses
-// Reading.Timestamp (and the "now" passed to ResolveEscrows); the package never
-// reads the wall clock.
 package verifier
 
 import (
@@ -18,29 +7,25 @@ import (
 	"time"
 )
 
-// observation is the latest depth reported by one device in a cell.
 type observation struct {
 	device  string
 	ts      time.Time
 	depthMM float64
 }
 
-// escrow is a pending PROVISIONAL_ESCROW reading.
 type escrow struct {
 	device  string
-	ts      time.Time // timestamp of the escrowed reading; TTL starts here
-	radarOK bool      // a later radar reading > RadarDryMM arrived within the TTL
+	ts      time.Time
+	radarOK bool
 }
 
-// cell is the per-cell state. All fields except id are guarded by mu.
 type cell struct {
 	id      string
 	mu      sync.Mutex
-	obs     []observation // at most Config.WindowMaxDevices, one per device
+	obs     []observation
 	escrows []escrow
 }
 
-// Verifier evaluates readings. Create it with New.
 type Verifier struct {
 	cfg Config
 
@@ -48,14 +33,13 @@ type Verifier struct {
 	cells   map[string]*cell
 
 	nbMu      sync.RWMutex
-	neighbors map[string][]string // values are replaced, never mutated
+	neighbors map[string][]string
 
-	sweepMu sync.Mutex // serialises ResolveEscrows
+	sweepMu sync.Mutex
 
 	scratch sync.Pool
 }
 
-// New returns a Verifier using cfg, which must pass cfg.Validate.
 func New(cfg Config) (*Verifier, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
@@ -69,7 +53,6 @@ func New(cfg Config) (*Verifier, error) {
 	return v, nil
 }
 
-// Config returns a copy of the configuration in use.
 func (v *Verifier) Config() Config { return v.cfg }
 
 func (v *Verifier) lookupCell(id string) *cell {
@@ -97,7 +80,6 @@ func quarantine(reason Reason) Decision {
 	return Decision{State: StateQuarantine, Reason: reason}
 }
 
-// validReading checks the fields that do not depend on the configuration.
 func validReading(r *Reading) bool {
 	switch {
 	case r.DeviceID == "", r.CellID == "":
@@ -108,7 +90,7 @@ func validReading(r *Reading) bool {
 		return false
 	case !finite(r.RoofAreaM2) || r.RoofAreaM2 <= 0:
 		return false
-	case !(r.RunoffCoeff > 0 && r.RunoffCoeff <= 1): // also rejects NaN
+	case !(r.RunoffCoeff > 0 && r.RunoffCoeff <= 1):
 		return false
 	case !finite(r.StoredLitres) || r.StoredLitres < 0:
 		return false
@@ -120,15 +102,6 @@ func validReading(r *Reading) bool {
 	return true
 }
 
-// Evaluate classifies r.
-//
-// Order of checks: field validation (INVALID_INPUT), capacity
-// (STORAGE_OR_CATCHMENT_CAPACITY_EXCEEDED), then the peer/radar rules. A reading
-// that passes validation and the capacity check is recorded as its device's
-// latest observation in its cell whatever the verdict, and a reading with
-// RadarMM above Config.RadarDryMM corroborates pending escrows in the same cell
-// that are older than it. Escrow resolutions are not returned here; see
-// ResolveEscrows.
 func (v *Verifier) Evaluate(r Reading) Decision {
 	if !validReading(&r) {
 		return quarantine(ReasonInvalidInput)
@@ -146,7 +119,7 @@ func (v *Verifier) Evaluate(r Reading) Decision {
 		return d
 	}
 
-	r.Timestamp = r.Timestamp.Round(0) // strip any monotonic reading
+	r.Timestamp = r.Timestamp.Round(0)
 
 	c := v.cellFor(r.CellID)
 	sc := v.scratch.Get().(*scratch)
@@ -164,7 +137,6 @@ func (v *Verifier) Evaluate(r Reading) Decision {
 	return d
 }
 
-// classify applies the peer/radar rules. c.mu must be held.
 func (v *Verifier) classify(c *cell, r *Reading, d Decision, sc *scratch) Decision {
 	cfg := &v.cfg
 
@@ -211,10 +183,6 @@ func (v *Verifier) classify(c *cell, r *Reading, d Decision, sc *scratch) Decisi
 	return d
 }
 
-// record stores depth as r.DeviceID's latest observation. An older reading
-// never replaces a newer observation of the same device; when the window is
-// full the oldest observation is evicted, unless the new one is older still.
-// c.mu must be held.
 func (c *cell) record(r *Reading, depth float64, maxDevices int) {
 	for i := range c.obs {
 		if c.obs[i].device == r.DeviceID {

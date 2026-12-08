@@ -1,6 +1,3 @@
-// Package tanks implements multi-tank storage management and geometry-aware
-// level-to-volume calibration (rectangular, vertical/horizontal cylindrical,
-// and custom piecewise-linear calibration tables).
 package tanks
 
 import (
@@ -107,9 +104,6 @@ func (t *Tank) Validate() error {
 	return nil
 }
 
-// LevelToVolumeLitres computes calibrated tank volume from sensor height (in metres)
-// using the tank's physical geometry or custom calibration table.
-// Overflow beyond tank height/capacity is returned separately in overflowLitres.
 func (t *Tank) LevelToVolumeLitres(levelM float64) (volumeLitres float64, overflowLitres float64, err error) {
 	if levelM < 0 || math.IsNaN(levelM) || math.IsInf(levelM, 0) {
 		return 0, 0, errors.New("level_m must be finite and non-negative")
@@ -137,7 +131,7 @@ func (t *Tank) LevelToVolumeLitres(levelM float64) (volumeLitres float64, overfl
 		r := *t.RadiusM
 		maxH := 2 * r
 		h := math.Min(levelM, maxH)
-		// Circular segment area: R^2 * acos((R-h)/R) - (R-h)*sqrt(2Rh - h^2)
+
 		cosArg := math.Max(-1, math.Min(1, (r-h)/r))
 		radicand := math.Max(0, 2*r*h-h*h)
 		segArea := r*r*math.Acos(cosArg) - (r-h)*math.Sqrt(radicand)

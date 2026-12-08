@@ -6,7 +6,6 @@ import (
 	"hydroledger-prototype/hydroledger/verifier"
 )
 
-// Telemetry is the signed payload carried by a device reading.
 type Telemetry struct {
 	BuildingID     string  `json:"building_id"`
 	ClaimedLitres  float64 `json:"claimed_litres"`
@@ -49,19 +48,16 @@ type Escrow struct {
 	ResolvedAt     *time.Time `json:"resolved_at,omitempty"`
 }
 
-// PeerReading is a persisted reading reconstructed for verifier peer evaluation.
 type PeerReading struct {
 	Reading verifier.Reading
 }
 
-// CellStatus summarizes recent peer activity for a cell.
 type CellStatus struct {
 	H3Index       string `json:"h3_index"`
 	RecentDevices int    `json:"recent_devices"`
 	Status        string `json:"status"`
 }
 
-// ReadingView is a dashboard-friendly reading projection (additive read API).
 type ReadingView struct {
 	ID              string    `json:"id"`
 	DeviceID        string    `json:"deviceId"`
@@ -76,7 +72,6 @@ type ReadingView struct {
 	Simulated       bool      `json:"simulated"`
 }
 
-// EscrowView is a dashboard-friendly escrow projection (additive read API).
 type EscrowView struct {
 	ID             string     `json:"id"`
 	ReadingID      string     `json:"readingId"`
@@ -87,13 +82,11 @@ type EscrowView struct {
 	ExpiresAt      time.Time  `json:"expiresAt"`
 	CorroboratedAt *time.Time `json:"corroboratedAt,omitempty"`
 	ResolvedAt     *time.Time `json:"resolvedAt,omitempty"`
-	// Resolution says how a resolved escrow was settled, taken from the audit
-	// ledger: RADAR, H3_NEIGHBORS or EXPIRED. Empty while PENDING.
+
 	Resolution string `json:"resolution,omitempty"`
 	Simulated  bool   `json:"simulated"`
 }
 
-// CellSummary is a dashboard-friendly cell state projection.
 type CellSummary struct {
 	H3Index   string `json:"h3Index"`
 	State     string `json:"state"`
@@ -101,7 +94,6 @@ type CellSummary struct {
 	Simulated bool   `json:"simulated"`
 }
 
-// LedgerEntryView is a dashboard-friendly audit ledger projection.
 type LedgerEntryView struct {
 	Seq                       int64     `json:"seq"`
 	EventRef                  string    `json:"eventRef"`
@@ -113,7 +105,6 @@ type LedgerEntryView struct {
 	Simulated                 bool      `json:"simulated"`
 }
 
-// AnalyticsSummary is an aggregate dashboard projection computed from persisted data.
 type AnalyticsSummary struct {
 	TotalReadings        int      `json:"totalReadings"`
 	Accepted             int      `json:"accepted"`

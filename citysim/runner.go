@@ -13,10 +13,6 @@ import (
 	"hydroledger-prototype/service"
 )
 
-// Clock is the virtual wall clock shared by the simulator and the embedded
-// service (service.Config.Now), so a 40-minute storm can be replayed in
-// seconds while every timestamp, peer window, escrow TTL and signature window
-// in the real code keeps its real meaning.
 type Clock struct {
 	mu sync.RWMutex
 	t  time.Time
@@ -26,13 +22,11 @@ func NewClock(t time.Time) *Clock { return &Clock{t: t} }
 func (c *Clock) Now() time.Time   { c.mu.RLock(); defer c.mu.RUnlock(); return c.t }
 func (c *Clock) Set(t time.Time)  { c.mu.Lock(); c.t = t; c.mu.Unlock() }
 
-// Event is one message on the live stream.
 type Event struct {
 	Type string `json:"type"`
 	Data any    `json:"data"`
 }
 
-// Outcome is the full story of one reading.
 type Outcome struct {
 	Seq         int             `json:"seq"`
 	SimMin      float64         `json:"simMin"`
@@ -45,10 +39,10 @@ type Outcome struct {
 	RadarMM     float64         `json:"radarMm"`
 	Claimed     float64         `json:"claimedLitres"`
 	API         PostResult      `json:"api"`
-	State       string          `json:"state"`  // verdict returned by the API
-	Reason      string          `json:"reason"` // reason code returned by the API
+	State       string          `json:"state"`
+	Reason      string          `json:"reason"`
 	ReadingID   string          `json:"readingId"`
-	Final       string          `json:"final"` // ACCEPT | REJECT | PENDING after escrow resolution
+	Final       string          `json:"final"`
 	FinalReason string          `json:"finalReason"`
 	Resolution  string          `json:"resolution,omitempty"`
 	Baseline    map[string]bool `json:"baseline"`
@@ -56,7 +50,6 @@ type Outcome struct {
 
 func (o *Outcome) Accepted() bool { return o.Final == "ACCEPT" }
 
-// ProbeResult is the result of one API-level attack/robustness probe.
 type ProbeResult struct {
 	Kind          string  `json:"kind"`
 	Title         string  `json:"title"`
@@ -69,31 +62,28 @@ type ProbeResult struct {
 	Message       string  `json:"message,omitempty"`
 	LatencyMs     float64 `json:"latencyMs"`
 	Pass          bool    `json:"pass"`
-	ContentOnlyOK *bool   `json:"contentOnlyWouldAccept,omitempty"` // a system that only judged the numbers
+	ContentOnlyOK *bool   `json:"contentOnlyWouldAccept,omitempty"`
 	Extra         string  `json:"extra,omitempty"`
 }
 
-// Confusion is a validator's score against ground truth.
 type Confusion struct {
 	Validator    string  `json:"validator"`
-	Caught       int     `json:"caught"`       // fraud rejected
-	Credited     int     `json:"credited"`     // honest accepted
-	FalseAccepts int     `json:"falseAccepts"` // fraud accepted
-	FalseRejects int     `json:"falseRejects"` // honest rejected
-	Accuracy     float64 `json:"accuracy"`     // plain share of correct decisions
-	CatchRate    float64 `json:"catchRate"`    // share of fraud rejected (-1 if no fraud)
-	CreditRate   float64 `json:"creditRate"`   // share of honest readings credited (-1 if none)
-	Balanced     float64 `json:"balanced"`     // mean of the two rates, so 2000 honest readings cannot hide 40 frauds
+	Caught       int     `json:"caught"`
+	Credited     int     `json:"credited"`
+	FalseAccepts int     `json:"falseAccepts"`
+	FalseRejects int     `json:"falseRejects"`
+	Accuracy     float64 `json:"accuracy"`
+	CatchRate    float64 `json:"catchRate"`
+	CreditRate   float64 `json:"creditRate"`
+	Balanced     float64 `json:"balanced"`
 }
 
-// CheckResult is a self-verifying expectation of a scenario.
 type CheckResult struct {
 	Name   string `json:"name"`
 	Pass   bool   `json:"pass"`
 	Detail string `json:"detail"`
 }
 
-// Result is the full record of a run.
 type Result struct {
 	Scenario   string         `json:"scenario"`
 	Title      string         `json:"title"`
@@ -102,9 +92,9 @@ type Result struct {
 	Probes     []ProbeResult  `json:"probes"`
 	Scoreboard []Confusion    `json:"scoreboard"`
 	Checks     []CheckResult  `json:"checks"`
-	Reasons    map[string]int `json:"reasons"` // verdict reason -> count (as returned at ingest)
-	Finals     map[string]int `json:"finals"`  // ACCEPT/REJECT/PENDING after escrow resolution
-	Escrows    map[string]int `json:"escrows"` // resolution path -> count
+	Reasons    map[string]int `json:"reasons"`
+	Finals     map[string]int `json:"finals"`
+	Escrows    map[string]int `json:"escrows"`
 	Ledger     LedgerReport   `json:"ledger"`
 	Requests   int            `json:"requests"`
 	WallMs     int64          `json:"wallMs"`
@@ -112,7 +102,6 @@ type Result struct {
 	Limitation bool           `json:"limitation"`
 }
 
-// LedgerReport is the outcome of re-verifying the audit hash chain.
 type LedgerReport struct {
 	Entries  int    `json:"entries"`
 	Verified bool   `json:"verified"`
@@ -121,7 +110,6 @@ type LedgerReport struct {
 	Error    string `json:"error,omitempty"`
 }
 
-// Runner executes scenarios against a service.
 type Runner struct {
 	World *World
 	API   *API
@@ -135,11 +123,11 @@ type Runner struct {
 
 	mu      sync.Mutex
 	paused  bool
-	speed   float64 // sim seconds per wall second; 0 = unthrottled
+	speed   float64
 	seq     map[string]int
 	tag     string
 	reqs    int
-	pending map[string]*Outcome // readingID -> outcome awaiting escrow resolution
+	pending map[string]*Outcome
 	bl      *Baselines
 }
 
@@ -152,8 +140,6 @@ func (r *Runner) Speed() float64     { r.mu.Lock(); defer r.mu.Unlock(); return 
 func (r *Runner) SetPaused(p bool)   { r.mu.Lock(); r.paused = p; r.mu.Unlock() }
 func (r *Runner) Paused() bool       { r.mu.Lock(); defer r.mu.Unlock(); return r.paused }
 
-// pace waits for the real time a simulated step should take at the current
-// speed, and blocks while paused.
 func (r *Runner) pace(ctx context.Context, simStep time.Duration) error {
 	if simStep < 0 {
 		simStep = 0
@@ -185,13 +171,12 @@ func (r *Runner) pace(ctx context.Context, simStep time.Duration) error {
 type item struct {
 	at    time.Duration
 	order int
-	kind  string // report | probe | minute
+	kind  string
 	dev   *Device
 	probe *Probe
 	k     int
 }
 
-// Run executes a scenario and returns its full result.
 func (r *Runner) Run(ctx context.Context, scn *Scenario) (*Result, error) {
 	wallStart := time.Now()
 	r.Scn = scn
@@ -220,7 +205,6 @@ func (r *Runner) Run(ctx context.Context, scn *Scenario) (*Result, error) {
 		"clock": t0, "ttlMin": 15.0,
 	}})
 
-	// Timeline: device reports, probes and per-minute sweeps.
 	var tl []item
 	n := int(scn.Duration / Window)
 	for k := 1; k <= n; k++ {
@@ -232,7 +216,7 @@ func (r *Runner) Run(ctx context.Context, scn *Scenario) (*Result, error) {
 		p := scn.Probes[i]
 		tl = append(tl, item{at: p.At, order: 1 << 20, kind: "probe", probe: &p})
 	}
-	end := scn.Duration + 16*time.Minute // drain: escrow TTL is 15 minutes
+	end := scn.Duration + 16*time.Minute
 	for m := 1; time.Duration(m)*time.Minute <= end; m++ {
 		tl = append(tl, item{at: time.Duration(m) * time.Minute, order: 1 << 21, kind: "minute", k: m})
 	}
@@ -283,8 +267,6 @@ func (r *Runner) Run(ctx context.Context, scn *Scenario) (*Result, error) {
 	return res, nil
 }
 
-// nextStart picks a virtual start strictly after every stored event, so runs
-// never see each other's readings as peers and nothing has to be deleted.
 func (r *Runner) nextStart(ctx context.Context) (time.Time, error) {
 	var last sql.NullTime
 	if err := r.DB.QueryRowContext(ctx, `SELECT MAX(event_time) FROM telemetry_reading`).Scan(&last); err != nil {
@@ -342,7 +324,6 @@ type escrowRow struct {
 	Resolution string `json:"resolution"`
 }
 
-// refreshEscrows polls GET /escrows and updates outcomes whose escrow settled.
 func (r *Runner) refreshEscrows(ctx context.Context, at time.Duration) {
 	var rows []escrowRow
 	if _, err := r.API.Get(ctx, "/escrows?limit=500", &rows); err != nil {
@@ -367,11 +348,10 @@ func (r *Runner) refreshEscrows(ctx context.Context, at time.Duration) {
 	}
 }
 
-// TickCell is the per-cell weather picture on the live stream.
 type TickCell struct {
 	ID    string  `json:"id"`
-	Truth float64 `json:"truth"` // true rain rate at the cell centre, mm/h
-	Radar float64 `json:"radar"` // what the radar reports, mm/h
+	Truth float64 `json:"truth"`
+	Radar float64 `json:"radar"`
 }
 
 func (r *Runner) emitTick(at time.Duration) {
@@ -386,8 +366,6 @@ func (r *Runner) emitTick(at time.Duration) {
 	}})
 }
 
-// finalise polls the escrows one last time, scores every validator, re-verifies
-// the ledger chain and evaluates the scenario's own expectations.
 func (r *Runner) finalise(ctx context.Context, res *Result) {
 	r.refreshEscrows(ctx, r.Scn.Duration+16*time.Minute)
 	names := append([]string{}, BaselineNames...)
@@ -461,7 +439,6 @@ func (r *Runner) finalise(ctx context.Context, res *Result) {
 	}
 }
 
-// verifyLedger re-computes the SHA-256 chain of the newest audit entries.
 func (r *Runner) verifyLedger(ctx context.Context) LedgerReport {
 	var rows []service.LedgerEntryView
 	if code, err := r.API.Get(ctx, "/ledger/entries?limit=500", &rows); err != nil || code != 200 {
@@ -486,7 +463,6 @@ func (r *Runner) verifyLedger(ctx context.Context) LedgerReport {
 	return rep
 }
 
-// Summary is the compact end-of-run payload for the stream (no per-reading data).
 func (res *Result) Summary() map[string]any {
 	return map[string]any{
 		"scenario": res.Scenario, "title": res.Title, "scoreboard": res.Scoreboard, "checks": res.Checks,

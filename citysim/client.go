@@ -14,7 +14,6 @@ import (
 	"hydroledger-prototype/service"
 )
 
-// API is an HTTP client for a VarunaSetu service.
 type API struct {
 	Base string
 	HTTP *http.Client
@@ -24,7 +23,6 @@ func NewAPI(base string) *API {
 	return &API{Base: base, HTTP: &http.Client{Timeout: 20 * time.Second}}
 }
 
-// Wire is the JSON request body of POST /telemetry/readings.
 type Wire struct {
 	DeviceID  string          `json:"device_id"`
 	Timestamp time.Time       `json:"timestamp"`
@@ -33,7 +31,6 @@ type Wire struct {
 	Signature string          `json:"signature"`
 }
 
-// DecisionJSON mirrors verifier.Decision on the wire.
 type DecisionJSON struct {
 	State        string
 	Reason       string
@@ -45,7 +42,6 @@ type DecisionJSON struct {
 	ZScore       float64
 }
 
-// PostResult is everything a caller needs to know about one API call.
 type PostResult struct {
 	Method    string        `json:"method"`
 	Path      string        `json:"path"`
@@ -54,11 +50,10 @@ type PostResult struct {
 	ID        string        `json:"id,omitempty"`
 	Decision  *DecisionJSON `json:"decision,omitempty"`
 	Error     string        `json:"error,omitempty"`
-	Existing  bool          `json:"existing,omitempty"` // 200 = idempotent replay of a stored result
+	Existing  bool          `json:"existing,omitempty"`
 	Corrob    int           `json:"corroboratedEscrows,omitempty"`
 }
 
-// Sign builds a signed wire envelope for a telemetry payload.
 func Sign(kp *identity.KeyPair, ts time.Time, nonce string, tel service.Telemetry) (Wire, error) {
 	payload, err := json.Marshal(tel)
 	if err != nil {
@@ -67,7 +62,6 @@ func Sign(kp *identity.KeyPair, ts time.Time, nonce string, tel service.Telemetr
 	return SignRaw(kp, ts, nonce, payload)
 }
 
-// SignRaw signs an arbitrary payload (used for malformed-payload probes).
 func SignRaw(kp *identity.KeyPair, ts time.Time, nonce string, payload []byte) (Wire, error) {
 	env, err := kp.Signer().Sign(ts, nonce, payload)
 	if err != nil {
@@ -82,10 +76,8 @@ func SignRaw(kp *identity.KeyPair, ts time.Time, nonce string, payload []byte) (
 	}, nil
 }
 
-// Nonce returns a deterministic nonce for a device and sequence number.
 func Nonce(deviceID string, seq int) string { return fmt.Sprintf("%s-%06d", deviceID, seq) }
 
-// Post sends one signed telemetry envelope.
 func (a *API) Post(ctx context.Context, w Wire) PostResult {
 	body, _ := json.Marshal(w)
 	res := PostResult{Method: "POST", Path: "/telemetry/readings"}
@@ -117,7 +109,6 @@ func (a *API) Post(ctx context.Context, w Wire) PostResult {
 	return res
 }
 
-// Get fetches a JSON resource into out.
 func (a *API) Get(ctx context.Context, path string, out any) (int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.Base+path, nil)
 	if err != nil {

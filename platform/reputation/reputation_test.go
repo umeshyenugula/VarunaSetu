@@ -13,7 +13,6 @@ func TestReputationDiversityAndOnset(t *testing.T) {
 		t.Fatalf("expected score drop on quarantine+replay, got %.4f", rec.Score)
 	}
 
-	// Single-org cluster must fail diversity quorum when 2 orgs required
 	div := CheckQuorumDiversity([]PeerMeta{
 		{DeviceID: "d1", OrganisationID: "org-a", CellID: "c1"},
 		{DeviceID: "d2", OrganisationID: "org-a", CellID: "c1"},

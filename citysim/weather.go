@@ -5,19 +5,15 @@ import (
 	"time"
 )
 
-// Storm is a slow-moving convective cell with a Gaussian rain footprint.
-// Positions are metres east/north of the city centre; times are offsets from
-// the start of the scenario. Slow storms are the flash-flood case: they sit
-// over a handful of cells for tens of minutes.
 type Storm struct {
 	Name    string
-	X0, Y0  float64       // centre at Start
-	VX, VY  float64       // m/s
-	SigmaM  float64       // footprint radius (1 sigma), metres
-	PeakMMh float64       // peak intensity, mm/h
-	Start   time.Duration // onset
-	End     time.Duration // end of rain
-	RampDur time.Duration // raised-cosine ramp up and down
+	X0, Y0  float64
+	VX, VY  float64
+	SigmaM  float64
+	PeakMMh float64
+	Start   time.Duration
+	End     time.Duration
+	RampDur time.Duration
 }
 
 func (s Storm) centre(t time.Duration) (x, y float64) {
@@ -36,10 +32,9 @@ func (s Storm) envelope(t time.Duration) float64 {
 	up := float64(t-s.Start) / float64(ramp)
 	down := float64(s.End-t) / float64(ramp)
 	f := math.Min(1, math.Min(up, down))
-	return 0.5 - 0.5*math.Cos(math.Pi*f) // raised cosine
+	return 0.5 - 0.5*math.Cos(math.Pi*f)
 }
 
-// Rate is the rain rate (mm/h) of this storm at a point and time.
 func (s Storm) Rate(x, y float64, t time.Duration) float64 {
 	e := s.envelope(t)
 	if e == 0 {
@@ -50,18 +45,16 @@ func (s Storm) Rate(x, y float64, t time.Duration) float64 {
 	return s.PeakMMh * e * math.Exp(-d2/(2*s.SigmaM*s.SigmaM))
 }
 
-// RadarMode is how a radar fault corrupts what the radar reports for a cell.
 type RadarMode string
 
 const (
-	RadarDry   RadarMode = "dry"   // reads zero: beam blockage, outage or a cell under the beam
-	RadarLag   RadarMode = "lag"   // reports the picture Lag ago (delayed product)
-	RadarScale RadarMode = "scale" // over/under-reads by Factor
+	RadarDry   RadarMode = "dry"
+	RadarLag   RadarMode = "lag"
+	RadarScale RadarMode = "scale"
 )
 
-// RadarFault degrades the radar for some cells during a time range.
 type RadarFault struct {
-	Cells  map[string]bool // nil means every cell
+	Cells  map[string]bool
 	From   time.Duration
 	To     time.Duration
 	Mode   RadarMode
@@ -76,13 +69,11 @@ func (f RadarFault) applies(cell string, t time.Duration) bool {
 	return f.Cells == nil || f.Cells[cell]
 }
 
-// Weather is the ground truth rain field plus the radar that observes it.
 type Weather struct {
 	Storms []Storm
 	Faults []RadarFault
 }
 
-// Rate is the true rain rate in mm/h at a point.
 func (wx *Weather) Rate(x, y float64, t time.Duration) float64 {
 	r := 0.0
 	for _, s := range wx.Storms {
@@ -91,7 +82,6 @@ func (wx *Weather) Rate(x, y float64, t time.Duration) float64 {
 	return r
 }
 
-// Depth integrates the true rain over (t-window, t] at a point, in mm.
 func (wx *Weather) Depth(x, y float64, t, window time.Duration) float64 {
 	const step = 30 * time.Second
 	sum := 0.0
@@ -106,14 +96,10 @@ func (wx *Weather) Depth(x, y float64, t, window time.Duration) float64 {
 	return sum / float64(n) * window.Hours()
 }
 
-// Radar is what the radar reports for a cell over (t-window, t], in mm. It
-// sees the cell's rain with a small multiplicative error and is then degraded
-// by any active fault.
 func (wx *Weather) Radar(c *Cell, t, window time.Duration) float64 {
 	return wx.radar(c, t, window, true)
 }
 
-// RadarClean is Radar without the random measurement error (for the map).
 func (wx *Weather) RadarClean(c *Cell, t, window time.Duration) float64 {
 	return wx.radar(c, t, window, false)
 }
@@ -134,11 +120,11 @@ func (wx *Weather) radar(c *Cell, t, window time.Duration, noisy bool) float64 {
 			scale *= f.Factor
 		}
 	}
-	sum := wx.Depth(c.X, c.Y, tt, window) // rain is modelled per H3 cell, like a radar product at cell resolution
+	sum := wx.Depth(c.X, c.Y, tt, window)
 	n := 1.0
 	v := sum / n * scale
 	if noisy {
-		v *= math.Exp(hashGauss(c.ID, int(t/window)) * 0.05) // same value for every device of the cell
+		v *= math.Exp(hashGauss(c.ID, int(t/window)) * 0.05)
 	}
 	if v < 0.05 {
 		return 0
@@ -146,7 +132,6 @@ func (wx *Weather) radar(c *Cell, t, window time.Duration, noisy bool) float64 {
 	return v
 }
 
-// StormCentres returns the position of every active storm (for the map).
 func (wx *Weather) StormCentres(t time.Duration) []StormPos {
 	var out []StormPos
 	for _, s := range wx.Storms {
@@ -158,7 +143,6 @@ func (wx *Weather) StormCentres(t time.Duration) []StormPos {
 	return out
 }
 
-// StormPos is the live position of a storm.
 type StormPos struct {
 	Name      string  `json:"name"`
 	X         float64 `json:"x"`

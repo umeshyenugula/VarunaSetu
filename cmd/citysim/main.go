@@ -1,7 +1,3 @@
-// Command citysim runs the VarunaSetu virtual city.
-//
-//	citysim verify   run every scenario headless against the real service and check the results
-//	citysim serve    start the live judge-facing demo (map, API log, scoreboards)
 package main
 
 import (

@@ -6,9 +6,6 @@ import (
 	"time"
 )
 
-// Report renders a Markdown record of a verification run: every number in it
-// was produced by driving the real service, and is reproduced by
-// `go run ./cmd/citysim verify -report docs/DEMO_RESULTS.md`.
 func Report(w *World, results []*Result) string {
 	var b strings.Builder
 	pct := func(v float64) string {

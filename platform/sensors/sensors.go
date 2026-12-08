@@ -1,5 +1,3 @@
-// Package sensors manages device inventory, enrollment, revocation,
-// calibration tracking, maintenance records, and sensor health classification.
 package sensors
 
 import "time"
@@ -29,7 +27,7 @@ type DeviceHealth struct {
 	BuildingID            string       `json:"building_id"`
 	HealthStatus          HealthStatus `json:"health_status"`
 	LastSeenAt            *time.Time   `json:"last_seen_at,omitempty"`
-	BatteryPct            *float64     `json:"battery_pct,omitempty"` // nil when telemetry does not report battery
+	BatteryPct            *float64     `json:"battery_pct,omitempty"`
 	DriftScore            *float64     `json:"drift_score,omitempty"`
 	MissingReadingCount   int          `json:"missing_reading_count"`
 	InvalidSignatureCount int          `json:"invalid_signature_count"`
@@ -52,9 +50,6 @@ type MaintenanceRecord struct {
 	CreatedAt      time.Time  `json:"created_at"`
 }
 
-// ClassifyHealth determines sensor health strictly from observed telemetry,
-// revocation, calibration, and connectivity signals without fabricating
-// missing battery or condition values.
 func ClassifyHealth(h DeviceHealth, revoked bool, now time.Time, offlineThreshold time.Duration) HealthStatus {
 	if offlineThreshold <= 0 {
 		offlineThreshold = 2 * time.Hour

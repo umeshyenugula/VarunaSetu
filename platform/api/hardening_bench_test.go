@@ -21,11 +21,12 @@ func TestHardeningEndpointsAndSecurity(t *testing.T) {
 
 	cell, _ := spatial.CellAt(17.4435, 78.3772, 9)
 
-	// 1. Register building & device, rotate key
 	rrB := doReq(t, mux, "POST", "/api/v1/buildings", map[string]any{
 		"external_id": "HRD-B1", "name": "Hardening Block", "category": "commercial", "capacity_litres": 20000,
 	}, nil)
-	var b struct{ ID string `json:"id"` }
+	var b struct {
+		ID string `json:"id"`
+	}
 	_ = json.Unmarshal(rrB.Body.Bytes(), &b)
 
 	pub1, _, _ := ed25519.GenerateKey(nil)
@@ -40,7 +41,6 @@ func TestHardeningEndpointsAndSecurity(t *testing.T) {
 		t.Fatalf("key rotation failed: %d %s", rrRot.Code, rrRot.Body.String())
 	}
 
-	// 2. Independent Rainfall Station & Observation
 	rrSt := doReq(t, mux, "POST", "/api/v1/rainfall/stations", map[string]any{
 		"id": "st-hyd-1", "name": "HITEC Gauge", "h3_index": cell, "latitude": 17.4435, "longitude": 78.3772,
 	}, nil)
@@ -55,7 +55,6 @@ func TestHardeningEndpointsAndSecurity(t *testing.T) {
 		t.Fatalf("resolve rain evidence failed: %d", rrEv.Code)
 	}
 
-	// 3. Water Quality
 	rrWQ := doReq(t, mux, "POST", "/api/v1/quality", map[string]any{
 		"building_id": b.ID, "ph": 7.1, "turbidity_ntu": 0.8, "conductivity_us": 420, "temperature_c": 24, "evidence_level": "SENSOR_SCREENED",
 	}, nil)
@@ -63,7 +62,6 @@ func TestHardeningEndpointsAndSecurity(t *testing.T) {
 		t.Fatalf("water quality failed: %d", rrWQ.Code)
 	}
 
-	// 4. Audit Ledger Checkpoint + Verify
 	_, _ = store.auditLedger.Append("hardening:test", now)
 	rrCP := doReq(t, mux, "POST", "/api/v1/ledger/checkpoint", nil, nil)
 	if rrCP.Code != http.StatusCreated {
@@ -74,7 +72,6 @@ func TestHardeningEndpointsAndSecurity(t *testing.T) {
 		t.Fatalf("ledger verify failed: %d", rrLV.Code)
 	}
 
-	// 5. Lineage, KPIs, Readyz, Metrics, Rate Limiter
 	if rr := doReq(t, mux, "GET", "/api/v1/buildings/"+b.ID+"/lineage", nil, nil); rr.Code != http.StatusOK {
 		t.Fatalf("lineage failed: %d", rr.Code)
 	}

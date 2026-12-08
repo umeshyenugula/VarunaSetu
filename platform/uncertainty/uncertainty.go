@@ -1,5 +1,3 @@
-// Package uncertainty provides explicit measurement uncertainty representation
-// and linear error propagation across rainfall, runoff, flow, tanks, and accounting.
 package uncertainty
 
 import "math"

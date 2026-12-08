@@ -1,8 +1,3 @@
--- Supabase-compatible service schema.
--- Run this in the Supabase SQL Editor or with a privileged database connection.
--- The application should connect using the Supabase pooler/direct database role;
--- Supabase-managed roles are intentionally not created or revoked here.
-
 CREATE EXTENSION IF NOT EXISTS postgis;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 DO $$ BEGIN

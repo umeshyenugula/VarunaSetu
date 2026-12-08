@@ -1,11 +1,3 @@
-// Package citysim drives a virtual city against the real VarunaSetu service.
-//
-// The city is a set of real H3 cells around a real coordinate. Every building
-// has an enrolled Ed25519 device, and every reading is signed and sent over
-// real HTTP to POST /telemetry/readings, so the decisions shown to a viewer
-// come from the production verifier, identity, persistence and ledger code and
-// not from a mock. Only the weather is synthetic, and the clock is virtual so
-// a storm can be replayed faster than real time (see Clock).
 package citysim
 
 import (
@@ -20,27 +12,24 @@ import (
 	"hydroledger-prototype/hydroledger/verifier/identity"
 )
 
-// Hyderabad (HITEC City area) is the default centre of the virtual city.
 const (
 	DefaultLat = 17.4435
 	DefaultLng = 78.3772
 )
 
-// Cell is one H3 cell of the virtual city.
 type Cell struct {
 	ID        string       `json:"id"`
 	Label     string       `json:"label"`
 	Ring      int          `json:"ring"`
 	Lat       float64      `json:"lat"`
 	Lng       float64      `json:"lng"`
-	X         float64      `json:"x"` // metres east of the city centre
-	Y         float64      `json:"y"` // metres north of the city centre
+	X         float64      `json:"x"`
+	Y         float64      `json:"y"`
 	Boundary  [][2]float64 `json:"boundary"`
-	Neighbors []string     `json:"neighbors"` // H3 k=1 ring, as used for escrow corroboration
+	Neighbors []string     `json:"neighbors"`
 	Devices   int          `json:"devices"`
 }
 
-// Building is a rooftop with a tank.
 type Building struct {
 	ID          string  `json:"id"`
 	Name        string  `json:"name"`
@@ -53,19 +42,17 @@ type Building struct {
 	RoofM2      float64 `json:"roofM2"`
 	Runoff      float64 `json:"runoff"`
 	TankL       float64 `json:"tankL"`
-	ReservableL float64 `json:"reservableL"` // DB capacity_litres (allocation cap)
+	ReservableL float64 `json:"reservableL"`
 	storedL     float64
 }
 
-// Device is the metering device bolted to a building.
 type Device struct {
 	ID       string `json:"id"`
 	Building *Building
 	Key      *identity.KeyPair
-	phase    float64 // report jitter, seconds
+	phase    float64
 }
 
-// World is the whole virtual city.
 type World struct {
 	Lat, Lng   float64
 	Resolution int
@@ -78,11 +65,10 @@ type World struct {
 	CenterCell string
 }
 
-// Config selects the shape of the world.
 type WorldConfig struct {
 	Lat, Lng   float64
-	Resolution int // H3 resolution, default 9
-	Radius     int // k-ring radius of the city, default 3 (37 cells)
+	Resolution int
+	Radius     int
 	Seed       int64
 }
 
@@ -101,7 +87,6 @@ func (c *WorldConfig) defaults() {
 	}
 }
 
-// project converts lat/lng to metres east/north of the city centre.
 func (w *World) project(lat, lng float64) (x, y float64) {
 	x = (lng - w.Lng) * math.Cos(w.Lat*math.Pi/180) * 111320
 	y = (lat - w.Lat) * 110540
@@ -114,7 +99,6 @@ func (w *World) unproject(x, y float64) (lat, lng float64) {
 	return
 }
 
-// NewWorld builds the virtual city deterministically.
 func NewWorld(cfg WorldConfig) (*World, error) {
 	cfg.defaults()
 	w := &World{Lat: cfg.Lat, Lng: cfg.Lng, Resolution: cfg.Resolution, Radius: cfg.Radius,
@@ -167,7 +151,7 @@ func NewWorld(cfg WorldConfig) (*World, error) {
 		sort.Strings(cell.Neighbors)
 		all = append(all, &tmp{c: c, ring: ring, ang: math.Atan2(cell.Y, cell.X), cell: cell})
 	}
-	// Stable order: by ring, then counter-clockwise from east.
+
 	sort.Slice(all, func(i, j int) bool {
 		if all[i].ring != all[j].ring {
 			return all[i].ring < all[j].ring
@@ -194,7 +178,7 @@ func NewWorld(cfg WorldConfig) (*World, error) {
 		w.Cells[cell.ID] = cell
 		w.CellOrder = append(w.CellOrder, cell.ID)
 	}
-	// Disambiguate duplicate labels in the outer rings.
+
 	seen := map[string]int{}
 	for _, id := range w.CellOrder {
 		c := w.Cells[id]
@@ -222,9 +206,6 @@ func NewWorld(cfg WorldConfig) (*World, error) {
 	return w, nil
 }
 
-// deviceCount gives the cell its device density: the core is dense, the first
-// ring is dense, the outer rings are mixed and a few edge cells are sparse
-// (they exercise the "too few peers" paths of the verifier).
 func deviceCount(ring, idx int) int {
 	switch ring {
 	case 0:
@@ -276,9 +257,9 @@ func (w *World) placeBuilding(rng *rand.Rand, hc h3.Cell, cell *Cell, i int) *Bu
 		RoofM2: roof,
 		Runoff: k.runoff,
 	}
-	b.TankL = math.Round(roof * k.runoff * 90) // 90 mm of storage: a tank that does not saturate in a storm
+	b.TankL = math.Round(roof * k.runoff * 90)
 	b.ReservableL = b.TankL * 40
-	// Random point inside the hexagon (reject until it maps back to the cell).
+
 	for try := 0; try < 40; try++ {
 		dx, dy := (rng.Float64()*2-1)*140, (rng.Float64()*2-1)*140
 		lat, lng := w.unproject(cell.X+dx, cell.Y+dy)
@@ -291,7 +272,6 @@ func (w *World) placeBuilding(rng *rand.Rand, hc h3.Cell, cell *Cell, i int) *Bu
 	return b
 }
 
-// Ring returns the cell ids at the given ring distance from the centre.
 func (w *World) Ring(r int) []string {
 	var out []string
 	for _, id := range w.CellOrder {
@@ -302,7 +282,6 @@ func (w *World) Ring(r int) []string {
 	return out
 }
 
-// DeviceIDs lists the device ids of a cell in stable order.
 func (w *World) DeviceIDs(cell string) []string {
 	var out []string
 	for _, d := range w.ByCell[cell] {
@@ -311,7 +290,6 @@ func (w *World) DeviceIDs(cell string) []string {
 	return out
 }
 
-// SparseCells returns cells with fewer than minPeers+1 devices.
 func (w *World) SparseCells() []string {
 	var out []string
 	for _, id := range w.CellOrder {
@@ -322,8 +300,6 @@ func (w *World) SparseCells() []string {
 	return out
 }
 
-// DenseNeighbours returns the k=1 neighbours of cell that are inside the city
-// and have at least minDevices devices.
 func (w *World) DenseNeighbours(cell string, minDevices int) []string {
 	var out []string
 	for _, n := range w.Cells[cell].Neighbors {

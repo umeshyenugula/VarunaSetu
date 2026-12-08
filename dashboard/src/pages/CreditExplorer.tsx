@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { platformApi, type CreditTransaction } from '../api/platformClient';
 import { Banner, Button, Card, Empty, Metric, TableWrap } from '../ui';
 
+const STATE_TONE: Record<string, string> = { ISSUED: 'accept', PENDING: 'escrow', BURNED: 'quarantine', RETIRED: 'quarantine', ACTIVE: 'accept' };
+
 export default function CreditExplorer() {
   const [txs, setTxs] = useState<CreditTransaction[]>([]);
   const [disclaimer, setDisclaimer] = useState('');
@@ -37,8 +39,8 @@ export default function CreditExplorer() {
       {error && <Banner tone="error">{error}</Banner>}
       {disclaimer && <Banner tone="info">{disclaimer}</Banner>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem' }}>
-        <Metric label="Credit transactions" value={txs.length} />
-        <Metric label="Ledger integrity" value={verifyRes ? (verifyRes.valid ? 'VERIFIED' : 'INVALID') : 'Unchecked'} />
+        <Metric label="Credit transactions" value={txs.length} accent />
+        <Metric label="Ledger integrity" value={verifyRes ? (verifyRes.valid ? 'VERIFIED' : 'INVALID') : 'Unchecked'} accent={verifyRes?.valid === true} />
       </div>
       <Card
         title="Verifiable Water Credit Ledger"
@@ -76,7 +78,7 @@ export default function CreditExplorer() {
                     <td><code>{tx.source_account_id}</code></td>
                     <td><code>{tx.destination_account_id}</code></td>
                     <td>{tx.quantity} {tx.unit}</td>
-                    <td>{tx.credit_state}</td>
+                    <td><span className={`badge ${STATE_TONE[tx.credit_state] ?? ''}`}>{tx.credit_state}</span></td>
                     <td><code>{tx.evidence_ref}</code></td>
                     <td><code>{tx.tx_hash.slice(0, 12)}…</code></td>
                   </tr>

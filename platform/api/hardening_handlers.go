@@ -17,25 +17,21 @@ import (
 )
 
 func (h *Handler) registerHardeningRoutes(mux *http.ServeMux) {
-	// Independent Rainfall Ingestion
+
 	mux.HandleFunc("POST /api/v1/rainfall/stations", h.registerRainStation)
 	mux.HandleFunc("GET /api/v1/rainfall/stations", h.listRainStations)
 	mux.HandleFunc("POST /api/v1/rainfall/observations", h.recordRainObservation)
 	mux.HandleFunc("GET /api/v1/rainfall/evidence/{h3_index}", h.resolveRainEvidence)
 
-	// Device Reputation & Key Rotation
 	mux.HandleFunc("GET /api/v1/devices/{device_id}/reputation", h.getDeviceReputation)
 	mux.HandleFunc("POST /api/v1/devices/{device_id}/rotate-key", h.rotateDeviceKey)
 
-	// Water Quality
 	mux.HandleFunc("POST /api/v1/quality", h.recordWaterQuality)
 	mux.HandleFunc("GET /api/v1/quality/{building_id}", h.listWaterQuality)
 
-	// Audit Ledger Verification & External Witness
 	mux.HandleFunc("POST /api/v1/ledger/checkpoint", h.publishLedgerCheckpoint)
 	mux.HandleFunc("POST /api/v1/ledger/verify", h.verifyAuditLedger)
 
-	// Evidence Lineage & KPIs & Ops
 	mux.HandleFunc("GET /api/v1/buildings/{building_id}/lineage", h.getBuildingLineage)
 	mux.HandleFunc("GET /api/v1/kpis", h.getKPIs)
 	mux.HandleFunc("GET /readyz", h.readyz)
@@ -311,11 +307,11 @@ func (h *Handler) getBuildingLineage(w http.ResponseWriter, r *http.Request) {
 			"Device", "Measurement", "Verification", "WaterAccount", "EligibleSurplus", "CreditOrTransfer",
 		},
 		"counts": map[string]int{
-			"devices":            devs,
-			"measurements":       meas,
-			"evidence_records":   evs,
-			"water_accounts":     accs,
-			"surplus_offers":     surp,
+			"devices":             devs,
+			"measurements":        meas,
+			"evidence_records":    evs,
+			"water_accounts":      accs,
+			"surplus_offers":      surp,
 			"credit_transactions": txs,
 		},
 	})
@@ -405,7 +401,6 @@ func safeRate(num, den int) float64 {
 	return float64(num) / float64(den)
 }
 
-// Simple per-IP token-bucket rate limiter middleware.
 type RateLimiter struct {
 	mu      sync.Mutex
 	buckets map[string]*bucket
@@ -455,6 +450,5 @@ func ClientIP(r *http.Request) string {
 	return host
 }
 
-// Keep unused imports referenced cleanly
 var _ = ledger.New
 var _ = reputation.ModelVersion

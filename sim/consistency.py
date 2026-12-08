@@ -37,23 +37,14 @@ BASE = datetime(2024, 1, 1, tzinfo=timezone.utc)
 ZERO = datetime(1, 1, 1, tzinfo=timezone.utc)
 FIXTURE_RELATIVE_PATH = "sim/fixtures/consistency_fixtures.json"
 
-
 class ConsistencyUnavailable(RuntimeError):
     """Raised when the Go toolchain is not available."""
-
 
 class ConsistencyError(RuntimeError):
     """Raised when the harness or a comparison fails."""
 
-
-# ---------------------------------------------------------------------------
-# Fixture construction
-# ---------------------------------------------------------------------------
-
-
 def _stamp(offset_s: float) -> str:
     return (BASE + timedelta(seconds=offset_s)).isoformat().replace("+00:00", "Z")
-
 
 def build_fixture_request() -> dict[str, Any]:
     """Build the deterministic cross-language fixture request."""
@@ -91,35 +82,28 @@ def build_fixture_request() -> dict[str, Any]:
     def sweep(at: float) -> None:
         steps.append({"type": "sweep", "now": _stamp(at)})
 
-    # Invalid input, including the Go zero timestamp.
     reading("", "c-invalid", 0.0)
     reading("d-zero", "c-invalid", 0.0, timestamp="")
     reading("d-negative", "c-invalid", 0.0, depth_mm=-1.0)
 
-    # Capacity boundary: exactly zero free space is not an overflow.
     reading("cap-ok", "c-capacity", 0.0, depth_mm=0.0, stored=100_000.0)
     reading("cap-over", "c-capacity", 1.0, depth_mm=1.0, stored=100_000.0)
 
-    # No peers: radar fallback accept and insufficient-peer review.
     reading("fallback-ok", "c-fallback", 0.0, depth_mm=1.0, radar_mm=0.0)
     reading("fallback-review", "c-fallback", 1.0, depth_mm=3.0, radar_mm=0.0)
 
-    # Four peers: agreement.
     for index in range(4):
         reading(f"agree-peer-{index}", "c-agree", float(index), radar_mm=5.0)
     reading("agree-target", "c-agree", 4.0, depth_mm=1.1, radar_mm=5.0)
 
-    # Four peers: positive outlier.
     for index in range(4):
         reading(f"outlier-peer-{index}", "c-outlier", float(index), radar_mm=5.0)
     reading("outlier-target", "c-outlier", 4.0, depth_mm=10.0, radar_mm=5.0)
 
-    # Four peers: physical bound exceeded without being a positive outlier.
     for index, depth in enumerate((7.0, 7.5, 8.0, 8.5)):
         reading(f"bound-peer-{index}", "c-bound", float(index), depth_mm=depth, radar_mm=5.0)
     reading("bound-target", "c-bound", 4.0, depth_mm=8.0, radar_mm=5.0)
 
-    # Escrow corroborated by a later radar reading above 0.5 mm.
     for index in range(4):
         reading(f"radar-peer-{index}", "c-escrow-radar", float(index), depth_mm=9.0, radar_mm=0.0)
     reading("radar-target", "c-escrow-radar", 4.0, depth_mm=9.0, radar_mm=0.0)
@@ -127,14 +111,12 @@ def build_fixture_request() -> dict[str, Any]:
     sweep(65.0)
     sweep(120.0)
 
-    # Escrow expiry boundary: exactly TTL is still pending, one second later expires.
     for index in range(4):
         reading(f"expire-peer-{index}", "c-escrow-expire", float(index), depth_mm=9.0, radar_mm=0.0)
     reading("expire-target", "c-escrow-expire", 4.0, depth_mm=9.0, radar_mm=0.0)
-    sweep(904.0)  # exactly 900 s after the escrowed reading
+    sweep(904.0)
     sweep(905.001)
 
-    # Escrow corroborated by two configured neighbour cells with three devices each.
     for index in range(4):
         reading(f"nb-peer-{index}", "c-neighbors", float(index), depth_mm=9.0, radar_mm=0.0)
     reading("nb-target", "c-neighbors", 4.0, depth_mm=9.0, radar_mm=0.0)
@@ -143,18 +125,15 @@ def build_fixture_request() -> dict[str, Any]:
             reading(f"{cell}-d{index}", cell, 64.0, depth_mm=3.0, radar_mm=0.0)
     sweep(64.0)
 
-    # Three peers are not enough.
     for index in range(3):
         reading(f"three-peer-{index}", "c-three", float(index), radar_mm=0.0)
     reading("three-target", "c-three", 3.0, depth_mm=5.0, radar_mm=0.0)
 
-    # Peer age boundary: exactly 600 s is eligible, one microsecond beyond is not.
     reading("age-old", "c-age-edge", 0.0, radar_mm=100.0)
     reading("age-target", "c-age-edge", 600.0, radar_mm=100.0)
     reading("age-old-2", "c-age-over", 0.0, radar_mm=100.0)
     reading("age-target-2", "c-age-over", 600.000001, radar_mm=100.0)
 
-    # Exactly 0.5 mm radar is dry and a later 0.5 mm reading does not corroborate.
     for index in range(4):
         reading(f"dry-peer-{index}", "c-radar-half", float(index), depth_mm=9.0, radar_mm=0.5)
     reading("dry-target", "c-radar-half", 4.0, depth_mm=9.0, radar_mm=0.5)
@@ -175,12 +154,6 @@ def build_fixture_request() -> dict[str, Any]:
         "steps": steps,
     }
 
-
-# ---------------------------------------------------------------------------
-# Python replay
-# ---------------------------------------------------------------------------
-
-
 def _parse_time(value: str) -> datetime:
     if not value:
         return ZERO
@@ -190,10 +163,8 @@ def _parse_time(value: str) -> datetime:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed
 
-
 def _format_time(value: datetime) -> str:
     return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
-
 
 def run_python(request: dict[str, Any]) -> dict[str, Any]:
     verifier = ts.ThreeStateVerifier()
@@ -256,22 +227,14 @@ def run_python(request: dict[str, Any]) -> dict[str, Any]:
             raise ConsistencyError(f"unknown step type at {index}: {step['type']}")
     return {"decisions": decisions, "resolutions": resolutions}
 
-
-# ---------------------------------------------------------------------------
-# Go replay
-# ---------------------------------------------------------------------------
-
-
 def repo_root() -> Path:
     return Path(__file__).resolve().parent.parent
-
 
 def go_executable() -> str:
     found = shutil.which("go")
     if not found:
         raise ConsistencyUnavailable("go executable not found on PATH")
     return found
-
 
 def run_go(
     request: dict[str, Any],
@@ -304,12 +267,6 @@ def run_go(
     except json.JSONDecodeError as exc:
         raise ConsistencyError(f"go harness returned invalid JSON: {exc}") from exc
 
-
-# ---------------------------------------------------------------------------
-# Comparison
-# ---------------------------------------------------------------------------
-
-
 @dataclass
 class ComparisonResult:
     decisions_compared: int = 0
@@ -320,10 +277,8 @@ class ComparisonResult:
     def ok(self) -> bool:
         return not self.mismatches
 
-
 def _float_equal(left: float, right: float) -> bool:
     return math.isclose(left, right, rel_tol=1e-9, abs_tol=1e-9)
-
 
 def compare(python: dict[str, Any], go: dict[str, Any]) -> ComparisonResult:
     result = ComparisonResult()
@@ -396,19 +351,12 @@ def compare(python: dict[str, Any], go: dict[str, Any]) -> ComparisonResult:
                     )
     return result
 
-
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
-
-
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
 
 def write_fixtures(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -417,7 +365,6 @@ def write_fixtures(path: Path) -> None:
         encoding="utf-8",
         newline="\n",
     )
-
 
 def _write_report(
     output_dir: Path,
@@ -496,7 +443,6 @@ def _write_report(
         "\n".join(lines), encoding="utf-8", newline="\n"
     )
 
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Compare the Python verifier mirror with the Go verifier."
@@ -526,8 +472,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"wrote fixtures to {fixture_path}")
         return 0
 
-    # Prefer the committed fixture file, so the check exercises exactly the
-    # reviewed script. Fall back to the in-memory builder if it is absent.
     if fixture_path.exists():
         request = json.loads(fixture_path.read_text(encoding="utf-8"))
 
@@ -555,7 +499,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"{result.resolutions_compared} resolutions matched"
     )
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

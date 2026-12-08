@@ -1,7 +1,3 @@
-// Package witness provides external checkpoint witnessing and KMS signing
-// abstractions for VarunaSetu's SHA-256 audit ledger.
-// Note: A hash chain alone detects tampering only relative to a trusted head
-// or external witness; it does not by itself prevent privileged DB rewrites.
 package witness
 
 import (
@@ -68,14 +64,13 @@ type Witness interface {
 	Healthy(ctx context.Context) bool
 }
 
-// LocalDevWitness stores checkpoints in memory for local development & tests.
 type LocalDevWitness struct {
 	mu  sync.RWMutex
 	cps []Checkpoint
 }
 
 func NewLocalDevWitness() *LocalDevWitness { return &LocalDevWitness{} }
-func (w *LocalDevWitness) Name() string     { return "local_dev_witness" }
+func (w *LocalDevWitness) Name() string    { return "local_dev_witness" }
 func (w *LocalDevWitness) Publish(_ context.Context, cp Checkpoint) (string, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -94,7 +89,6 @@ func (w *LocalDevWitness) Latest(_ context.Context) (Checkpoint, error) {
 }
 func (w *LocalDevWitness) Healthy(_ context.Context) bool { return true }
 
-// PersistentStorageWitness appends checkpoints to an independent local/volume JSONL file.
 type PersistentStorageWitness struct {
 	mu   sync.Mutex
 	path string
@@ -141,7 +135,6 @@ func (w *PersistentStorageWitness) Latest(_ context.Context) (Checkpoint, error)
 }
 func (w *PersistentStorageWitness) Healthy(_ context.Context) bool { return w.path != "" }
 
-// RemoteHTTPWitness posts signed checkpoints to a configurable external witness endpoint.
 type RemoteHTTPWitness struct {
 	Endpoint string
 	Client   *http.Client

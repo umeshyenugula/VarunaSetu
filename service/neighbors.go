@@ -10,20 +10,13 @@ import (
 	"hydroledger-prototype/hydroledger/verifier/spatial"
 )
 
-// CellRain summarises recent rain evidence in one H3 cell as the verifier
-// sees it: the latest reading per device inside PeerMaxAge, reduced to a
-// device count and the median effective depth (mm).
 type CellRain struct {
 	H3Index  string  `json:"h3Index"`
 	Devices  int     `json:"devices"`
 	MedianMM float64 `json:"medianMm"`
-	Rains    bool    `json:"rains"` // enough devices AND median >= PeerRainMM
+	Rains    bool    `json:"rains"`
 }
 
-// CellRainAt computes CellRain for cell as of now. It mirrors the verifier's
-// neighbour test (Verifier.neighborsCorroborate): a device counts when its
-// latest observation is at most PeerMaxAge old, and the cell "rains" when at
-// least NeighborMinDevices devices are present with a median >= PeerRainMM.
 func (r *Repository) CellRainAt(ctx context.Context, q interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }, cell string, now time.Time, cfg verifier.Config) (CellRain, error) {
@@ -48,9 +41,6 @@ func (r *Repository) CellRainAt(ctx context.Context, q interface {
 	return out, nil
 }
 
-// NeighborEvidence returns, for an escrowed cell, the k-ring neighbours and
-// their rain evidence at now, plus whether the corroboration rule is met
-// (at least NeighborMinCells neighbours that rain).
 func (r *Repository) NeighborEvidence(ctx context.Context, cell string, now time.Time, cfg verifier.Config, k int) ([]CellRain, bool, error) {
 	if err := r.ensureDB(); err != nil {
 		return nil, false, err
@@ -74,16 +64,6 @@ func (r *Repository) NeighborEvidence(ctx context.Context, cell string, now time
 	return out, len(ns) >= cfg.NeighborMinCells && qualifying >= cfg.NeighborMinCells, nil
 }
 
-// CorroborateEscrowsByNeighbors durably resolves PENDING escrows that are
-// still inside their TTL when at least cfg.NeighborMinCells cells of the
-// escrowed cell's H3 k-ring each show rain (see CellRainAt). It is the
-// durable counterpart of the neighbour rule in Verifier.ResolveEscrows, which
-// the service path did not previously exercise.
-//
-// Escrows past their TTL are left for ExpireEscrows, matching the verifier's
-// precedence (expiry before neighbour corroboration). Neighbour evidence does
-// not look at other devices' verdicts, exactly like the verifier; that is the
-// documented cross-cell collusion limitation, not a new one.
 func (r *Repository) CorroborateEscrowsByNeighbors(ctx context.Context, now time.Time, cfg verifier.Config, k int) (int, error) {
 	if err := r.ensureDB(); err != nil {
 		return 0, err
@@ -127,7 +107,7 @@ func (r *Repository) CorroborateEscrowsByNeighbors(ctx context.Context, now time
 		return 0, err
 	}
 
-	verdict := map[string]bool{} // escrowed cell -> neighbour rule met
+	verdict := map[string]bool{}
 	rain := map[string]CellRain{}
 	n := 0
 	for _, p := range all {

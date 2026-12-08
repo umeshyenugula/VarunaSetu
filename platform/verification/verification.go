@@ -1,6 +1,3 @@
-// Package verification extends VarunaSetu's verification engine with
-// source-specific policies (municipal, borewell, tanker, tank_level, rainwater)
-// and structured evidence provenance, while preserving hydroledger/verifier.
 package verification
 
 import (
@@ -23,7 +20,7 @@ type EvidenceRecord struct {
 	Unit               string         `json:"unit"`
 	Boundary           string         `json:"measurement_boundary"`
 	CalibrationVersion string         `json:"calibration_version"`
-	Decision           string         `json:"verification_decision"` // ACCEPT | PROVISIONAL_ESCROW | QUARANTINE
+	Decision           string         `json:"verification_decision"`
 	ReasonCodes        []string       `json:"reason_codes"`
 	ReferenceEvidence  map[string]any `json:"reference_evidence,omitempty"`
 	ConfidenceMetadata map[string]any `json:"confidence_metadata,omitempty"`
@@ -34,7 +31,7 @@ type EvidenceRecord struct {
 type SourceVerificationInput struct {
 	BuildingID          string
 	OrganisationID      string
-	SourceType          string // municipal | borewell | tanker | rainwater | tank_level
+	SourceType          string
 	DeviceID            string
 	MeterID             string
 	DeviceEnrolled      bool
@@ -43,12 +40,12 @@ type SourceVerificationInput struct {
 	FreshnessValid      bool
 	Unit                string
 	VolumeLitres        float64
-	MaxPlausibleLitres  float64 // 0 means no upper cap configured
+	MaxPlausibleLitres  float64
 	CalibrationExpired  bool
 	CalibrationVersion  string
-	DriftScore          *float64 // optional; nil if unknown
-	SupplyInterrupted   bool     // for municipal
-	HasIndependentProof bool     // for tanker
+	DriftScore          *float64
+	SupplyInterrupted   bool
+	HasIndependentProof bool
 	TankDeltaLitres     *float64
 	ObservedAt          time.Time
 	MeasurementBoundary string
@@ -61,9 +58,6 @@ type SourceVerificationResult struct {
 	Evidence    EvidenceRecord `json:"evidence"`
 }
 
-// VerifySourceMeasurement evaluates source-specific physical plausibility,
-// device identity status, calibration validity, and cross-meter consistency.
-// Anomalies are flagged with clear reason codes and never labeled as fraud.
 func VerifySourceMeasurement(in SourceVerificationInput, now time.Time) SourceVerificationResult {
 	var reasons []string
 	decision := string(verifier.StateAccept)
@@ -123,7 +117,6 @@ func VerifySourceMeasurement(in SourceVerificationInput, now time.Time) SourceVe
 		confidence = math.Min(confidence, 0.55)
 	}
 
-	// Source-specific policies
 	switch in.SourceType {
 	case "municipal":
 		if in.SupplyInterrupted && in.VolumeLitres > 50 {
@@ -181,9 +174,9 @@ func VerifySourceMeasurement(in SourceVerificationInput, now time.Time) SourceVe
 			"tank_delta_litres":     in.TankDeltaLitres,
 		},
 		ConfidenceMetadata: map[string]any{
-			"confidence":    confidence,
-			"drift_score":   in.DriftScore,
-			"crypto_note":   "Ed25519 signature proves key possession and payload integrity, not physical truth",
+			"confidence":  confidence,
+			"drift_score": in.DriftScore,
+			"crypto_note": "Ed25519 signature proves key possession and payload integrity, not physical truth",
 		},
 		CreatedAt: now.UTC(),
 	}

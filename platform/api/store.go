@@ -1,5 +1,3 @@
-// Package api provides the versioned /api/v1 REST API, RBAC enforcement,
-// and persistence store for the VarunaSetu Building-to-City platform.
 package api
 
 import (
@@ -30,34 +28,34 @@ import (
 )
 
 type Store struct {
-	mu           sync.RWMutex
-	DB           *sql.DB
-	orgs         map[string]auth.Organisation
-	memberships  map[string]auth.Membership
-	apiKeys      map[string]auth.Membership // keyHash -> Membership
-	buildings    map[string]buildings.Building
-	sources      map[string]sources.WaterSource
-	meters       map[string]sources.Meter
-	calibrations map[string][]sources.MeterCalibration
-	measurements []sources.SourceMeasurement
-	deliveries   []sources.TankerDelivery
-	tanks        map[string]tanks.Tank
-	tankLevels   []tanks.LevelReading
-	consumption  []ConsumptionRecord
-	accounts     []accounting.WaterAccount
-	evidence     []verification.EvidenceRecord
-	devices      map[string]sensors.DeviceRecord
-	health       map[string]sensors.DeviceHealth
-	maintenance  []sensors.MaintenanceRecord
-	simRuns      map[string]*twin.SimulationRun
-	evaluations  map[string]twin.EvaluationReport
-	activeRunID  string
-	wisScores    map[string][]wis.ScoreResult
-	wisWeights   wis.Weights
-	allocNodes   map[string]allocation.Node
-	allocEdges   []allocation.Edge
-	allocPlans   map[string]allocation.Plan
-	creditLedger *credits.Ledger
+	mu              sync.RWMutex
+	DB              *sql.DB
+	orgs            map[string]auth.Organisation
+	memberships     map[string]auth.Membership
+	apiKeys         map[string]auth.Membership
+	buildings       map[string]buildings.Building
+	sources         map[string]sources.WaterSource
+	meters          map[string]sources.Meter
+	calibrations    map[string][]sources.MeterCalibration
+	measurements    []sources.SourceMeasurement
+	deliveries      []sources.TankerDelivery
+	tanks           map[string]tanks.Tank
+	tankLevels      []tanks.LevelReading
+	consumption     []ConsumptionRecord
+	accounts        []accounting.WaterAccount
+	evidence        []verification.EvidenceRecord
+	devices         map[string]sensors.DeviceRecord
+	health          map[string]sensors.DeviceHealth
+	maintenance     []sensors.MaintenanceRecord
+	simRuns         map[string]*twin.SimulationRun
+	evaluations     map[string]twin.EvaluationReport
+	activeRunID     string
+	wisScores       map[string][]wis.ScoreResult
+	wisWeights      wis.Weights
+	allocNodes      map[string]allocation.Node
+	allocEdges      []allocation.Edge
+	allocPlans      map[string]allocation.Plan
+	creditLedger    *credits.Ledger
 	bankParts       map[string]bank.Participant
 	surplusOffers   []bank.SurplusOffer
 	demandReqs      []bank.DemandRequest
@@ -68,6 +66,8 @@ type Store struct {
 	auditLedger     *ledger.Ledger
 	kmsSigner       witness.KMSSigner
 	witness         witness.Witness
+	mlForecasts     []MLForecast
+	mlAnomalies     []MLAnomaly
 }
 
 type ConsumptionRecord struct {
@@ -87,7 +87,7 @@ type ConsumptionRecord struct {
 
 func NewStore(db *sql.DB) *Store {
 	signer, _ := witness.NewLocalDevSigner("local-dev-ed25519")
-	return &Store{
+	s := &Store{
 		DB:           db,
 		orgs:         make(map[string]auth.Organisation),
 		memberships:  make(map[string]auth.Membership),
@@ -112,6 +112,78 @@ func NewStore(db *sql.DB) *Store {
 		auditLedger:  ledger.New(),
 		kmsSigner:    signer,
 		witness:      witness.NewLocalDevWitness(),
+	}
+	if db != nil {
+		s.loadFromDB()
+	}
+	return s
+}
+
+func (s *Store) loadFromDB() {
+	if rows, err := s.DB.Query(`SELECT id, name, slug, created_at, updated_at FROM organisations`); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var o auth.Organisation
+			if rows.Scan(&o.ID, &o.Name, &o.Slug, &o.CreatedAt, &o.UpdatedAt) == nil {
+				s.orgs[o.ID] = o
+			}
+		}
+	}
+	if rows, err := s.DB.Query(`SELECT id, external_id, COALESCE(organisation_id::text,''), name, category, address, h3_index, COALESCE(roof_area_m2,0), roof_surface_type, COALESCE(runoff_coeff,0.85), capacity_litres, units_count, occupancy_count, created_at, updated_at FROM building WHERE archived_at IS NULL`); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var b buildings.Building
+			var cat string
+			if rows.Scan(&b.ID, &b.ExternalID, &b.OrganisationID, &b.Name, &cat, &b.Address, &b.H3Index, &b.RoofAreaM2, &b.RoofSurfaceType, &b.RunoffCoeff, &b.CapacityLitres, &b.UnitsCount, &b.OccupancyCount, &b.CreatedAt, &b.UpdatedAt) == nil {
+				b.Category = buildings.Category(cat)
+				s.buildings[b.ID] = b
+			}
+		}
+	}
+	if rows, err := s.DB.Query(`SELECT id, building_id, COALESCE(organisation_id::text,''), source_type, name, measurement_boundary, active, created_at, updated_at FROM water_sources WHERE archived_at IS NULL`); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var ws sources.WaterSource
+			var st string
+			if rows.Scan(&ws.ID, &ws.BuildingID, &ws.OrganisationID, &st, &ws.Name, &ws.MeasurementBoundary, &ws.Active, &ws.CreatedAt, &ws.UpdatedAt) == nil {
+				ws.SourceType = sources.SourceType(st)
+				s.sources[ws.ID] = ws
+			}
+		}
+	}
+	if rows, err := s.DB.Query(`SELECT id, building_id, COALESCE(organisation_id::text,''), name, category, geometry_type, capacity_litres::float8, length_m, width_m, height_m, radius_m, active, created_at, updated_at FROM tanks WHERE archived_at IS NULL`); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var tk tanks.Tank
+			var cat, geom string
+			if rows.Scan(&tk.ID, &tk.BuildingID, &tk.OrganisationID, &tk.Name, &cat, &geom, &tk.CapacityLitres, &tk.LengthM, &tk.WidthM, &tk.HeightM, &tk.RadiusM, &tk.Active, &tk.CreatedAt, &tk.UpdatedAt) == nil {
+				tk.Category = tanks.Category(cat)
+				tk.GeometryType = tanks.GeometryType(geom)
+				s.tanks[tk.ID] = tk
+			}
+		}
+	}
+	compByScore := make(map[string][]wis.ComponentScore)
+	if rows, err := s.DB.Query(`SELECT score_id, component_key, raw_value::float8, normalized_score::float8, weight::float8, weighted_contribution::float8, notes FROM water_independence_components`); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var scoreID string
+			var c wis.ComponentScore
+			if rows.Scan(&scoreID, &c.Key, &c.RawValue, &c.NormalizedScore, &c.Weight, &c.WeightedContribution, &c.Notes) == nil {
+				c.Label = c.Key
+				compByScore[scoreID] = append(compByScore[scoreID], c)
+			}
+		}
+	}
+	if rows, err := s.DB.Query(`SELECT id, building_id, COALESCE(organisation_id::text,''), ward_id, model_version, overall_score::float8, status, confidence_level::float8, data_completeness::float8, storage_resilience_days::float8, groundwater_dependency_ratio::float8, is_simulated, computed_at FROM water_independence_scores ORDER BY computed_at ASC`); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var w wis.ScoreResult
+			if rows.Scan(&w.ID, &w.BuildingID, &w.OrganisationID, &w.WardID, &w.ModelVersion, &w.OverallScore, &w.Status, &w.ConfidenceLevel, &w.DataCompleteness, &w.StorageResilienceDays, &w.GroundwaterDependencyRatio, &w.IsSimulated, &w.ComputedAt) == nil {
+				w.Components = compByScore[w.ID]
+				s.wisScores[w.BuildingID] = append(s.wisScores[w.BuildingID], w)
+			}
+		}
 	}
 }
 
