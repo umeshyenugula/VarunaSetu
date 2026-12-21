@@ -153,14 +153,12 @@ func (h *Handler) runV2Verify(w http.ResponseWriter, r *http.Request) {
 	bundleHash := sha256.Sum256([]byte(fmt.Sprintf("%s|%.4f|%s|%.4f|%.2f", rootSTAC, dirichletEnergy, verdict, gammaCycle, bMax)))
 	rootHex := hex.EncodeToString(bundleHash[:])
 	sigHex := ""
-	pubHex := ""
+	keyID := ""
 	if h.Store.kmsSigner != nil {
-		if sig, err := h.Store.kmsSigner.Sign(bundleHash[:]); err == nil {
+		if sig, err := h.Store.kmsSigner.Sign(r.Context(), bundleHash[:]); err == nil {
 			sigHex = hex.EncodeToString(sig)
 		}
-		if pub, err := h.Store.kmsSigner.PublicKey(); err == nil {
-			pubHex = hex.EncodeToString(pub)
-		}
+		keyID = h.Store.kmsSigner.KeyID()
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -212,11 +210,11 @@ func (h *Handler) runV2Verify(w http.ResponseWriter, r *http.Request) {
 			"safety_proof_smt2": smt2,
 		},
 		"ledger_ckpt": map[string]any{
-			"artifact":    "ledger_ckpt.sig",
-			"root_hex":    rootHex,
-			"prev_hex":    "0000000000000000000000000000000000000000000000000000000000000000",
-			"pub_key_hex": pubHex,
-			"sig_hex":     sigHex,
+			"artifact": "ledger_ckpt.sig",
+			"root_hex": rootHex,
+			"prev_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+			"key_id":   keyID,
+			"sig_hex":  sigHex,
 		},
 	})
 }
