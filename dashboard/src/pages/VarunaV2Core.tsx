@@ -6,10 +6,12 @@ export default function VarunaV2Core() {
   const [arch, setArch] = useState<Awaited<ReturnType<typeof platformApi.getV2Architecture>> | null>(null);
   const [ablation, setAblation] = useState<Awaited<ReturnType<typeof platformApi.getV2Ablation>>['items']>([]);
   const [bundle, setBundle] = useState<Awaited<ReturnType<typeof platformApi.runV2Verify>> | null>(null);
+  const [checkReport, setCheckReport] = useState<Awaited<ReturnType<typeof platformApi.checkV2Bundle>> | null>(null);
   const [rainMm, setRainMm] = useState(24.5);
   const [sybilMm, setSybilMm] = useState(35.0);
   const [cycleFlow, setCycleFlow] = useState(110.0);
   const [running, setRunning] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function loadInitial() {
@@ -35,11 +37,36 @@ export default function VarunaV2Core() {
     try {
       const res = await platformApi.runV2Verify(rainMm, sybilMm, cycleFlow);
       setBundle(res);
+      setCheckReport(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'v2 verification failed');
     } finally {
       setRunning(false);
     }
+  }
+
+  async function verifyBundle() {
+    if (!bundle) return;
+    setChecking(true);
+    setError(null);
+    try {
+      setCheckReport(await platformApi.checkV2Bundle(bundle));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Offline bundle verification failed');
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  function downloadBundle() {
+    if (!bundle) return;
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'varunasetu-v2-proof-bundle.json';
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   useEffect(() => {
@@ -83,6 +110,13 @@ export default function VarunaV2Core() {
             value={bundle.dispatch_opt.safety_certified ? 'Certified' : 'Unsafe'}
             hint={`B_max=${bundle.dispatch_opt.b_max} <= V_cap=${bundle.dispatch_opt.v_cap}`}
           />
+          {bundle.peer_prediction && (
+            <Metric
+              label="Peer-Prediction Payout"
+              value={bundle.peer_prediction.payout_utility.toFixed(2)}
+              hint={bundle.peer_prediction.strategic_lie_penalized ? `Penalized (honest=${bundle.peer_prediction.honest_baseline_utility.toFixed(2)})` : 'Nash truthful'}
+            />
+          )}
         </div>
       )}
 
@@ -106,7 +140,37 @@ export default function VarunaV2Core() {
           <Button type="submit" variant="primary" disabled={running}>
             {running ? 'Verifying…' : 'Run Proof-Carrying Bundle'}
           </Button>
+          {bundle && (
+            <>
+              <Button type="button" onClick={() => void verifyBundle()} disabled={checking}>
+                {checking ? 'Checking…' : 'One-Click Verify Bundle'}
+              </Button>
+              <Button type="button" onClick={downloadBundle}>Export JSON Bundle</Button>
+            </>
+          )}
         </form>
+
+        {checkReport && (
+          <div style={{ marginTop: '1rem' }}>
+            <Banner tone={checkReport.all_passed ? 'info' : 'error'}>
+              <strong>Zero-ML Certificate Audit:</strong> {checkReport.all_passed ? 'ALL 7 CERTIFICATES PASSED' : 'VERIFICATION FAILED'}
+            </Banner>
+            <TableWrap>
+              <table>
+                <thead><tr><th>Certificate</th><th>Status</th><th>Verification Detail</th></tr></thead>
+                <tbody>
+                  {checkReport.checks.map((c) => (
+                    <tr key={c.certificate}>
+                      <td><code>{c.certificate}</code></td>
+                      <td><Badge state={c.pass ? 'ACCEPT' : 'QUARANTINE'} /></td>
+                      <td><code>{c.detail}</code></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableWrap>
+          </div>
+        )}
 
         {bundle && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', marginTop: '1rem' }}>

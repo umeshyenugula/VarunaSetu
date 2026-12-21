@@ -34,6 +34,7 @@ var v2AblationBenchmarks = []V2AblationRow{
 func (h *Handler) registerV2Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v2/architecture", h.getV2Architecture)
 	mux.HandleFunc("POST /api/v2/verify/run", h.runV2Verify)
+	mux.HandleFunc("POST /api/v2/verify/check", h.checkV2Bundle)
 	mux.HandleFunc("GET /api/v2/ablation", h.getV2Ablation)
 }
 
@@ -125,7 +126,18 @@ func (h *Handler) runV2Verify(w http.ResponseWriter, r *http.Request) {
 		verdict = "QUARANTINE"
 	}
 
-	// Stage 4c: Combinatorial Hodge decomposition on 3-node cycle (A->B, B->C, C->A)
+	// Stage 4c (Peer Prediction): Correlated Agreement strictly proper scoring rule
+	rNorm := math.Max(0, math.Min(1, x2/100.0))
+	pNorm := math.Max(0, math.Min(1, req.RainMM/100.0))
+	sProper := 1.0 - (rNorm-pNorm)*(rNorm-pNorm)
+	sheafPen := 0.0
+	if sheafFlagged {
+		sheafPen = 12.0
+	}
+	payoutUtil := math.Round((10.0*(sProper-0.15)-sheafPen)*1e4) / 1e4
+	honestUtil := math.Round((10.0*(1.0-0.15))*1e4) / 1e4
+
+	// Stage 4c (Hodge): Combinatorial Hodge decomposition on 3-node cycle (A->B, B->C, C->A)
 	flows := []float64{120.0, 115.0, req.CycleFlow}
 	// Harmonic/curl cycle projection on equilateral 3-cycle: mean circulation = (f0+f1+f2)/3
 	cycMean := (flows[0] + flows[1] + flows[2]) / 3.0
@@ -174,6 +186,19 @@ func (h *Handler) runV2Verify(w http.ResponseWriter, r *http.Request) {
 			"continuity_certified": maxMassRes <= 1e-5,
 			"projected_dv":         map[string]float64{"cell_1": math.Round(dv1*100) / 100, "cell_2": math.Round(dv2*100) / 100, "cell_3": math.Round(dv3*100) / 100},
 		},
+		"reachability_tubes": map[string]any{
+			"8960b10c103ffff": []float64{math.Round((8000+req.RainMM*0.85*240*0.82-1600)*10) / 10, math.Round((9500+req.RainMM*1.15*260*0.88-1000)*10) / 10},
+			"8960b10c107ffff": []float64{math.Round((8000+req.RainMM*0.85*210*0.78-1600)*10) / 10, math.Round((9500+req.RainMM*1.15*230*0.84-1000)*10) / 10},
+			"8960b10c10bffff": []float64{math.Round((8000+req.RainMM*0.85*190*0.75-1600)*10) / 10, math.Round((9500+req.RainMM*1.15*210*0.82-1000)*10) / 10},
+		},
+		"peer_prediction": map[string]any{
+			"artifact":                "peer_prediction.json",
+			"s_proper":                math.Round(sProper*1e4) / 1e4,
+			"sheaf_penalty":           sheafPen,
+			"payout_utility":          payoutUtil,
+			"honest_baseline_utility": honestUtil,
+			"strategic_lie_penalized": payoutUtil < 0 && sheafPen > 0,
+		},
 		"sheaf_coboundary": map[string]any{
 			"artifact":         "sheaf_coboundary.json",
 			"dirichlet_energy": dirichletEnergy,
@@ -216,5 +241,102 @@ func (h *Handler) runV2Verify(w http.ResponseWriter, r *http.Request) {
 			"key_id":   keyID,
 			"sig_hex":  sigHex,
 		},
+	})
+}
+
+func (h *Handler) checkV2Bundle(w http.ResponseWriter, r *http.Request) {
+	if _, err := h.principal(r); err != nil {
+		writeErr(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+	var b struct {
+		CatchmentPrior struct {
+			RootSTAC string `json:"root_stac"`
+		} `json:"catchment_prior"`
+		MassBalance struct {
+			MaxAbsResidual      float64 `json:"max_abs_residual"`
+			ContinuityCertified bool    `json:"continuity_certified"`
+		} `json:"mass_balance"`
+		SheafCoboundary struct {
+			DirichletEnergy float64 `json:"dirichlet_energy"`
+			EdgeResiduals   []struct {
+				Fu float64 `json:"fu"`
+				Fv float64 `json:"fv"`
+				Xu float64 `json:"xu"`
+				Xv float64 `json:"xv"`
+			} `json:"edge_residuals"`
+		} `json:"sheaf_coboundary"`
+		ConformalAudit struct {
+			NEff    float64 `json:"n_eff"`
+			Verdict string  `json:"verdict"`
+		} `json:"conformal_audit"`
+		HodgeCycle struct {
+			F                     []float64 `json:"f"`
+			FGrad                 []float64 `json:"f_grad"`
+			FCurl                 []float64 `json:"f_curl"`
+			FHarm                 []float64 `json:"f_harm"`
+			CircularityFraudRatio float64   `json:"circularity_fraud_ratio"`
+		} `json:"hodge_cycle"`
+		DispatchOpt struct {
+			BMax            float64 `json:"b_max"`
+			VCap            float64 `json:"v_cap"`
+			CBFMargin       float64 `json:"cbf_margin"`
+			SafetyCertified bool    `json:"safety_certified"`
+		} `json:"dispatch_opt"`
+		LedgerCkpt struct {
+			RootHex string `json:"root_hex"`
+			SigHex  string `json:"sig_hex"`
+		} `json:"ledger_ckpt"`
+	}
+	if err := decodeJSON(r, &b); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid bundle JSON")
+		return
+	}
+
+	var recomputedSheaf float64
+	for _, e := range b.SheafCoboundary.EdgeResiduals {
+		d := e.Fv*e.Xv - e.Fu*e.Xu
+		recomputedSheaf += d * d
+	}
+	sheafOK := len(b.SheafCoboundary.EdgeResiduals) > 0 && math.Abs(recomputedSheaf-b.SheafCoboundary.DirichletEnergy) < 1e-1
+
+	norm2 := func(v []float64) float64 {
+		var s float64
+		for _, x := range v {
+			s += x * x
+		}
+		return s
+	}
+	hodgeRes := math.Abs(norm2(b.HodgeCycle.F) - (norm2(b.HodgeCycle.FGrad) + norm2(b.HodgeCycle.FCurl) + norm2(b.HodgeCycle.FHarm)))
+	hodgeOK := len(b.HodgeCycle.F) > 0 && hodgeRes <= 1e-4
+
+	sigOK := false
+	if h.Store.kmsSigner != nil && b.LedgerCkpt.RootHex != "" && b.LedgerCkpt.SigHex != "" {
+		if msg, err1 := hex.DecodeString(b.LedgerCkpt.RootHex); err1 == nil {
+			if sig, err2 := hex.DecodeString(b.LedgerCkpt.SigHex); err2 == nil {
+				sigOK = h.Store.kmsSigner.Verify(msg, sig)
+			}
+		}
+	}
+
+	checks := []map[string]any{
+		{"certificate": "catchment_prior.json", "pass": len(b.CatchmentPrior.RootSTAC) == 64, "detail": "SHA-256 STAC manifest root"},
+		{"certificate": "mass_balance.json", "pass": b.MassBalance.ContinuityCertified && b.MassBalance.MaxAbsResidual <= 1e-5, "detail": fmt.Sprintf("max|r_mass|=%.2e <= 1e-5", b.MassBalance.MaxAbsResidual)},
+		{"certificate": "sheaf_coboundary.json", "pass": sheafOK, "detail": fmt.Sprintf("recomputed E_F=%.4f", recomputedSheaf)},
+		{"certificate": "conformal_audit.json", "pass": b.ConformalAudit.NEff > 0 && b.ConformalAudit.Verdict != "", "detail": fmt.Sprintf("verdict=%s n_eff=%.2f", b.ConformalAudit.Verdict, b.ConformalAudit.NEff)},
+		{"certificate": "hodge_cycle.json", "pass": hodgeOK, "detail": fmt.Sprintf("ortho_res=%.2e gamma=%.4f", hodgeRes, b.HodgeCycle.CircularityFraudRatio)},
+		{"certificate": "dispatch_opt.json", "pass": b.DispatchOpt.SafetyCertified && b.DispatchOpt.BMax <= b.DispatchOpt.VCap && b.DispatchOpt.CBFMargin >= 0, "detail": fmt.Sprintf("B_max=%.1f <= V_cap=%.1f CBF=%.1f", b.DispatchOpt.BMax, b.DispatchOpt.VCap, b.DispatchOpt.CBFMargin)},
+		{"certificate": "ledger_ckpt.sig", "pass": sigOK, "detail": "Ed25519 signature over bundle root"},
+	}
+	allPass := true
+	for _, c := range checks {
+		if ok, _ := c["pass"].(bool); !ok {
+			allPass = false
+			break
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"all_passed": allPass,
+		"checks":     checks,
 	})
 }

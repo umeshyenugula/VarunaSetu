@@ -340,10 +340,17 @@ export const platformApi = {
       verified_at: string;
       catchment_prior: { artifact: string; root_stac: string };
       mass_balance: { artifact: string; max_abs_residual: number; continuity_certified: boolean };
-      sheaf_coboundary: { artifact: string; dirichlet_energy: number; sheaf_flagged: boolean };
+      reachability_tubes?: Record<string, [number, number]>;
+      peer_prediction?: { artifact: string; s_proper: number; sheaf_penalty: number; payout_utility: number; honest_baseline_utility: number; strategic_lie_penalized: boolean };
+      sheaf_coboundary: { artifact: string; dirichlet_energy: number; sheaf_flagged: boolean; edge_residuals?: Array<{ u: string; v: string; fu: number; fv: number; xu: number; xv: number; delta_e: number }> };
       conformal_audit: { artifact: string; n_eff: number; q_hat: number; verdict: string };
-      hodge_cycle: { artifact: string; circularity_fraud_ratio: number; wash_trading_flagged: boolean; orthogonality_residual: number };
+      hodge_cycle: { artifact: string; f: number[]; f_grad: number[]; f_curl: number[]; f_harm: number[]; circularity_fraud_ratio: number; wash_trading_flagged: boolean; orthogonality_residual: number };
       dispatch_opt: { artifact: string; b_max: number; v_cap: number; cbf_margin: number; safety_certified: boolean; safety_proof_smt2: string };
       ledger_ckpt: { artifact: string; root_hex: string; sig_hex: string };
     }>('/api/v2/verify/run', { method: 'POST', body: JSON.stringify({ rain_mm, sybil_boost_mm, cycle_flow }) }),
+  checkV2Bundle: (bundle: unknown) =>
+    reqJSON<{ all_passed: boolean; checks: Array<{ certificate: string; pass: boolean; detail: string }> }>('/api/v2/verify/check', {
+      method: 'POST',
+      body: JSON.stringify(bundle),
+    }),
 };

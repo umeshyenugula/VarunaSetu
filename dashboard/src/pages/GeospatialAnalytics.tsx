@@ -12,17 +12,24 @@ const LAYERS = [
   'Anomalies & Residuals',
   'Flood Risk',
   'Allocation Routes',
+  'v2 Reachability Tubes & Sheaf Cuts',
 ] as const;
 
 export default function GeospatialAnalytics() {
   const [layer, setLayer] = useState<string>(LAYERS[0]);
   const [overview, setOverview] = useState<CityOverview | null>(null);
+  const [v2Overlay, setV2Overlay] = useState<Awaited<ReturnType<typeof platformApi.runV2Verify>> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
     setError(null);
     try {
-      setOverview(await platformApi.cityIntelligence(9));
+      const [cRes, vRes] = await Promise.all([
+        platformApi.cityIntelligence(9),
+        platformApi.runV2Verify(24.5, 35.0, 110.0).catch(() => null),
+      ]);
+      setOverview(cRes);
+      setV2Overlay(vRes);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load geospatial analytics');
     }
@@ -75,6 +82,47 @@ export default function GeospatialAnalytics() {
           </TableWrap>
         )}
       </Card>
+
+      {v2Overlay?.sheaf_coboundary && (
+        <Card title="Plane B Spatial Overlays · Reachability Tubes, Sheaf Cuts & Hodge Cycles" note="H3 interval reachability envelopes [V_min, V_max], HydroSheaf coboundary cut edges, and Combinatorial Hodge cycle detection.">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+            <div>
+              <h3>H3 Interval Reachability Tubes</h3>
+              {v2Overlay.reachability_tubes ? (
+                <TableWrap>
+                  <table>
+                    <thead><tr><th>H3 Cell</th><th>Lower V_min (L)</th><th>Upper V_max (L)</th></tr></thead>
+                    <tbody>
+                      {Object.entries(v2Overlay.reachability_tubes).map(([cell, [lo, hi]]) => (
+                        <tr key={cell}><td><code>{cell}</code></td><td>{lo.toLocaleString()}</td><td>{hi.toLocaleString()}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableWrap>
+              ) : <Empty>No tubes available.</Empty>}
+            </div>
+            <div>
+              <h3>Sheaf Coboundary Edges (E_F = {v2Overlay.sheaf_coboundary.dirichlet_energy.toFixed(2)})</h3>
+              {v2Overlay.sheaf_coboundary.edge_residuals ? (
+                <TableWrap>
+                  <table>
+                    <thead><tr><th>Edge</th><th>(delta x)_e</th><th>Cut Status</th></tr></thead>
+                    <tbody>
+                      {v2Overlay.sheaf_coboundary.edge_residuals.map((e) => (
+                        <tr key={`${e.u}-${e.v}`}>
+                          <td><code>{e.u.slice(0, 7)}→{e.v.slice(0, 7)}</code></td>
+                          <td><code>{e.delta_e}</code></td>
+                          <td><strong>{Math.abs(e.delta_e) > 5 ? 'SPIKE_CUT' : 'COHERENT'}</strong></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableWrap>
+              ) : <Empty>No sheaf edge data.</Empty>}
+            </div>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
