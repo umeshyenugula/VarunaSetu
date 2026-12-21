@@ -333,4 +333,17 @@ export const platformApi = {
   runMLPrediction: () => reqJSON<{ advisory_only: boolean; forecasts: Array<{ id: string; model_id: string; horizon: string; value: number | null; lower_95: number | null; upper_95: number | null; unit: string; data_class: string; explanation: string }>; anomalies: Array<{ id: string; anomaly_type: string; score: number; flagged: boolean; explanation: string }> }>('/api/v1/ml/predict', { method: 'POST', body: JSON.stringify({}) }),
   listMLForecasts: () => reqJSON<{ items: Array<{ id: string; model_id: string; horizon: string; value: number | null; lower_95: number | null; upper_95: number | null; unit: string; data_class: string; explanation: string }> }>('/api/v1/ml/forecasts'),
   listMLAnomalies: () => reqJSON<{ items: Array<{ id: string; anomaly_type: string; score: number; flagged: boolean; explanation: string; detected_at: string }> }>('/api/v1/ml/anomalies'),
+  getV2Architecture: () => reqJSON<{ framework: string; contract: string; invariant: string; planes: Array<{ tier: string; role: string }>; stages: string[] }>('/api/v2/architecture'),
+  getV2Ablation: () => reqJSON<{ items: Array<{ id: string; name: string; sybil_f1: number; storm_frr: number; mass_err: number; hodge_recall: number; certified: boolean }> }>('/api/v2/ablation'),
+  runV2Verify: (rain_mm: number, sybil_boost_mm: number, cycle_flow: number) =>
+    reqJSON<{
+      verified_at: string;
+      catchment_prior: { artifact: string; root_stac: string };
+      mass_balance: { artifact: string; max_abs_residual: number; continuity_certified: boolean };
+      sheaf_coboundary: { artifact: string; dirichlet_energy: number; sheaf_flagged: boolean };
+      conformal_audit: { artifact: string; n_eff: number; q_hat: number; verdict: string };
+      hodge_cycle: { artifact: string; circularity_fraud_ratio: number; wash_trading_flagged: boolean; orthogonality_residual: number };
+      dispatch_opt: { artifact: string; b_max: number; v_cap: number; cbf_margin: number; safety_certified: boolean; safety_proof_smt2: string };
+      ledger_ckpt: { artifact: string; root_hex: string; sig_hex: string };
+    }>('/api/v2/verify/run', { method: 'POST', body: JSON.stringify({ rain_mm, sybil_boost_mm, cycle_flow }) }),
 };

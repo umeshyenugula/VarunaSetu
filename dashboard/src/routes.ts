@@ -3,7 +3,7 @@
 export type RouteId =
   | 'story' | 'overview' | 'map' | 'readings' | 'escrows' | 'ledger'
   | 'buildings' | 'accounting' | 'sensors'
-  | 'water-intel' | 'ml-intel' | 'geo-analytics'
+  | 'water-intel' | 'ml-intel' | 'geo-analytics' | 'v2-proof'
   | 'bank' | 'allocation' | 'credits'
   | 'twin' | 'city' | 'sim3d';
 
@@ -23,6 +23,7 @@ export const ROUTES: Route[] = [
   { id: 'water-intel', label: 'Water Metrics & Sankey', group: 'Analytics & ML', title: 'Water intelligence & Sankey', description: 'Executive water metrics, Sankey water balance, and formula catalog.' },
   { id: 'ml-intel', label: 'ML Intelligence', group: 'Analytics & ML', title: 'ML intelligence & forecasting', description: 'Advisory forecasts, confidence intervals, anomalies, and drift monitoring.' },
   { id: 'geo-analytics', label: 'Geospatial Layers', group: 'Analytics & ML', title: 'Geospatial analytics', description: 'Multi-layer H3 spatial distribution, storage risk, and demand analysis.' },
+  { id: 'v2-proof', label: 'Proof-Carrying v2', group: 'Analytics & ML', title: 'VarunaSetu v2 Proof Core', description: 'Differentiable Hydro-GeoAI, HydroSheaf, Spectral Conformal, Hodge Auditor, and Z3/Tropical Safety Kernel.' },
   { id: 'bank', label: 'Rainwater Bank', group: 'Rainwater Bank', title: 'Operational Rainwater Bank', description: 'Eligible surplus discovery, demand matching, and evidence-backed settlements.' },
   { id: 'allocation', label: 'Allocation', group: 'Rainwater Bank', title: 'Spatial-graph allocation', description: 'Separate tanker routing and hydraulic overflow feasibility with manual approval.' },
   { id: 'credits', label: 'Water Credits', group: 'Rainwater Bank', title: 'Verifiable water credit ledger', description: 'Evidence-backed, hash-chained incentive ledger separate from telemetry audit.' },

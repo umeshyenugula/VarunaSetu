@@ -30,34 +30,34 @@
 }
 
 :root {
-  /* surfaces */
+  /* surfaces — Lets Present Studio Pure White */
   --bg: #ffffff;
   --card: #ffffff;
-  --surface-2: #f6f6f4;
-  --water-bg: #eef3ff;
-  --ink-panel: #0a0a0a;
+  --surface-2: #f8fafc;
+  --water-bg: #f0f9ff;
+  --ink-panel: #0f172a;
 
   /* ink */
-  --text: #0a0a0a;
-  --muted: #71716a;
-  --faint: #a5a59d;
+  --text: #0f172a;
+  --muted: #64748b;
+  --faint: #94a3b8;
 
   /* rules */
-  --line: #e7e7e2;
-  --line-strong: #0a0a0a;
+  --line: rgba(15, 23, 42, 0.09);
+  --line-strong: #0f172a;
 
-  /* accent — electric water blue, used with discipline */
-  --accent: #0047e1;
-  --accent-deep: #0035ad;
-  --accent-wash: #eef3ff;
+  /* accent — Lets Present Sapphire & Cyan hydro-governance palette */
+  --accent: #0284c7;
+  --accent-deep: #0369a1;
+  --accent-wash: #e0f2fe;
 
-  /* verdicts */
-  --accept: #00733c;
-  --escrow: #a26100;
-  --quarantine: #c92121;
-  --accept-bg: #eefaf2;
-  --escrow-bg: #fdf6e8;
-  --quarantine-bg: #fdefef;
+  /* verdicts — Emerald / Amber / Coral */
+  --accept: #059669;
+  --escrow: #d97706;
+  --quarantine: #e11d48;
+  --accept-bg: #ecfdf5;
+  --escrow-bg: #fffbeb;
+  --quarantine-bg: #fff1f2;
 
   /* type */
   --font-display: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -90,7 +90,11 @@
   }
 }
 
-* { box-sizing: border-box; border-radius: 0 !important; box-shadow: none !important; }
+* { box-sizing: border-box; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.14); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(15, 23, 42, 0.28); }
 body { margin: 0; background: var(--bg); }
 h1, h2, p { margin: 0; }
 a { color: var(--text); text-decoration-color: var(--faint); text-underline-offset: 3px; transition: color var(--duration-fast) ease, text-decoration-color var(--duration-fast) ease; }
@@ -198,10 +202,11 @@ code, .mono { font-family: var(--font-mono); font-size: 12px; font-variant-ligat
 
 /* ═══ Controls ═══ */
 .btn, button {
-  font: inherit; border: 1px solid var(--line-strong);
+  font: inherit; border: 1px solid rgba(15, 23, 42, 0.16); border-radius: 10px;
   background: var(--bg); color: var(--text);
-  padding: 7px 14px; cursor: pointer; font-size: 11px; font-weight: 600;
-  letter-spacing: .07em; text-transform: uppercase;
+  padding: 7px 14px; cursor: pointer; font-size: 11.5px; font-weight: 600;
+  letter-spacing: .04em; text-transform: uppercase;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: background var(--duration-fast) ease, color var(--duration-fast) ease, border-color var(--duration-fast) ease, opacity var(--duration-fast) ease;
 }
 .btn:hover:not(:disabled), button:hover:not(:disabled) { background: var(--text); color: #fff; }
@@ -213,7 +218,7 @@ a.btn:hover { color: #fff; }
 .btn.accent { background: var(--accent); color: #fff; border-color: var(--accent); }
 .btn.accent:hover:not(:disabled) { background: var(--accent-deep); border-color: var(--accent-deep); color: #fff; }
 input, select {
-  font: inherit; border: 1px solid var(--line);
+  font: inherit; border: 1px solid var(--line); border-radius: 10px;
   background: var(--bg); padding: 6px 10px; min-width: 0; font-size: 13px;
   transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
 }
@@ -227,8 +232,9 @@ input:focus, select:focus { border-color: var(--accent); outline: none; box-shad
 
 /* ═══ Cards / panels ═══ */
 .card {
-  border: 1px solid var(--line); border-top: 2px solid var(--line-strong);
-  margin-bottom: 22px; min-width: 0; background: var(--card);
+  border: 1px solid var(--line); border-top: 2px solid var(--accent); border-radius: 14px;
+  margin-bottom: 22px; min-width: 0; background: var(--card); overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   animation: fadeInUp var(--duration-slow) var(--ease-out) both;
 }
 .card:nth-child(2) { animation-delay: 60ms; }
@@ -248,8 +254,8 @@ input:focus, select:focus { border-color: var(--accent); outline: none; box-shad
 .card-body.flush { padding: 0; }
 .tag {
   font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .12em;
-  border: 1px solid var(--line-strong); padding: 2px 8px;
-  background: var(--bg); white-space: nowrap; color: var(--text); text-transform: uppercase;
+  border: 1px solid rgba(15, 23, 42, 0.16); border-radius: 9999px; padding: 2px 10px;
+  background: var(--surface-2); white-space: nowrap; color: var(--text); text-transform: uppercase;
   animation: fadeIn var(--duration) ease both;
 }
 .grid { display: grid; gap: 22px; align-items: stretch; }

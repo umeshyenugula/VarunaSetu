@@ -253,6 +253,12 @@ func (h *Handler) seedDemo100(w http.ResponseWriter, r *http.Request) {
 		}, now)
 		acc.ID = newUUID()
 		h.Store.accounts = append(h.Store.accounts, acc)
+		if h.Store.DB != nil {
+			_, _ = h.Store.DB.ExecContext(r.Context(),
+				`INSERT INTO water_accounts (id, building_id, organisation_id, period_type, period_start, period_end, opening_storage_litres, municipal_inflow_litres, borewell_inflow_litres, tanker_inflow_litres, rainwater_inflow_litres, total_inflow_litres, consumption_litres, known_outflow_litres, measured_overflow_litres, confirmed_loss_litres, closing_storage_litres, unexplained_diff_litres, status, data_completeness, uncertainty_litres, is_simulated, computed_at)
+				 VALUES ($1,$2,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) ON CONFLICT (id) DO NOTHING`,
+				acc.ID, acc.BuildingID, acc.OrganisationID, string(acc.PeriodType), acc.PeriodStart, acc.PeriodEnd, acc.OpeningStorageLitres, acc.MunicipalInflowLitres, acc.BorewellInflowLitres, acc.TankerInflowLitres, acc.RainwaterInflowLitres, acc.TotalInflowLitres, acc.ConsumptionLitres, acc.KnownOutflowLitres, acc.MeasuredOverflowLitres, acc.ConfirmedLossLitres, acc.ClosingStorageLitres, acc.UnexplainedDiffLitres, string(acc.Status), acc.DataCompleteness, acc.UncertaintyLitres, acc.IsSimulated, acc.ComputedAt)
+		}
 
 		wardID := fmt.Sprintf("ward-%d", (i%6)+1)
 		_, _ = h.computeBuildingWISLocked(bID, wardID, i%7 == 0)
@@ -264,14 +270,27 @@ func (h *Handler) seedDemo100(w http.ResponseWriter, r *http.Request) {
 			Status: "ACTIVE", EnrolledAt: now,
 		}
 		h.Store.bankParts[bID] = part
+		if h.Store.DB != nil {
+			_, _ = h.Store.DB.ExecContext(r.Context(),
+				`INSERT INTO bank_participants (id, building_id, organisation_id, ward_id, participant_type, allow_surplus_sharing, allow_tanker_receiving, essential_reserve_litres, safety_margin_litres, status, enrolled_at)
+				 VALUES ($1,$2,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (building_id) DO NOTHING`,
+				part.ID, part.BuildingID, part.OrganisationID, part.WardID, part.ParticipantType, part.AllowSurplusSharing, part.AllowTankerReceiving, part.EssentialReserveL, part.SafetyMarginL, part.Status, part.EnrolledAt)
+		}
 
 		elig := bank.DiscoverEligibleSurplus(part, closeL, consL, 1.0)
 		if elig >= 1000 {
-			h.Store.surplusOffers = append(h.Store.surplusOffers, bank.SurplusOffer{
+			so := bank.SurplusOffer{
 				ID: newUUID(), BuildingID: bID, WardID: wardID,
 				EligibleSurplusLitres: elig, WaterQualityStatus: "NON_POTABLE_RWH",
 				EvidenceRef: "seed:" + extID, Status: "OPEN", CreatedAt: now,
-			})
+			}
+			h.Store.surplusOffers = append(h.Store.surplusOffers, so)
+			if h.Store.DB != nil {
+				_, _ = h.Store.DB.ExecContext(r.Context(),
+					`INSERT INTO surplus_offers (id, building_id, ward_id, eligible_surplus_litres, water_quality_status, evidence_ref, status, created_at)
+					 VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
+					so.ID, so.BuildingID, so.WardID, so.EligibleSurplusLitres, so.WaterQualityStatus, so.EvidenceRef, so.Status, so.CreatedAt)
+			}
 			surplusCount++
 
 			_, _ = h.Store.creditLedger.Issue(newUUID(), credits.IssueRequest{
@@ -281,11 +300,18 @@ func (h *Handler) seedDemo100(w http.ResponseWriter, r *http.Request) {
 				WaterQualityOK: true, Actor: "demo-seed", IsSimulated: true,
 			}, now)
 		} else if i%3 == 0 {
-			h.Store.demandReqs = append(h.Store.demandReqs, bank.DemandRequest{
+			dr := bank.DemandRequest{
 				ID: newUUID(), BuildingID: bID, WardID: wardID,
 				RequestedLitres: 3500, RequiredQuality: "NON_POTABLE_RWH",
 				Priority: (i % 3) + 1, Status: "OPEN", CreatedAt: now,
-			})
+			}
+			h.Store.demandReqs = append(h.Store.demandReqs, dr)
+			if h.Store.DB != nil {
+				_, _ = h.Store.DB.ExecContext(r.Context(),
+					`INSERT INTO water_demand_requests (id, building_id, ward_id, requested_litres, required_quality, priority, status, created_at)
+					 VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
+					dr.ID, dr.BuildingID, dr.WardID, dr.RequestedLitres, dr.RequiredQuality, dr.Priority, dr.Status, dr.CreatedAt)
+			}
 			demandCount++
 		}
 	}

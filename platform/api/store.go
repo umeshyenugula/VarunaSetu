@@ -185,6 +185,45 @@ func (s *Store) loadFromDB() {
 			}
 		}
 	}
+	if rows, err := s.DB.Query(`SELECT id, building_id, COALESCE(organisation_id::text,''), period_type, period_start, period_end, opening_storage_litres::float8, municipal_inflow_litres::float8, borewell_inflow_litres::float8, tanker_inflow_litres::float8, rainwater_inflow_litres::float8, total_inflow_litres::float8, consumption_litres::float8, known_outflow_litres::float8, measured_overflow_litres::float8, confirmed_loss_litres::float8, closing_storage_litres::float8, unexplained_diff_litres::float8, status, data_completeness::float8, uncertainty_litres::float8, is_simulated, computed_at FROM water_accounts ORDER BY computed_at ASC`); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var a accounting.WaterAccount
+			var pt, st string
+			if rows.Scan(&a.ID, &a.BuildingID, &a.OrganisationID, &pt, &a.PeriodStart, &a.PeriodEnd, &a.OpeningStorageLitres, &a.MunicipalInflowLitres, &a.BorewellInflowLitres, &a.TankerInflowLitres, &a.RainwaterInflowLitres, &a.TotalInflowLitres, &a.ConsumptionLitres, &a.KnownOutflowLitres, &a.MeasuredOverflowLitres, &a.ConfirmedLossLitres, &a.ClosingStorageLitres, &a.UnexplainedDiffLitres, &st, &a.DataCompleteness, &a.UncertaintyLitres, &a.IsSimulated, &a.ComputedAt) == nil {
+				a.PeriodType = accounting.PeriodType(pt)
+				a.Status = accounting.AccountStatus(st)
+				s.accounts = append(s.accounts, a)
+			}
+		}
+	}
+	if rows, err := s.DB.Query(`SELECT id, building_id, COALESCE(organisation_id::text,''), ward_id, participant_type, allow_surplus_sharing, allow_tanker_receiving, essential_reserve_litres::float8, safety_margin_litres::float8, status, enrolled_at FROM bank_participants`); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var bp bank.Participant
+			if rows.Scan(&bp.ID, &bp.BuildingID, &bp.OrganisationID, &bp.WardID, &bp.ParticipantType, &bp.AllowSurplusSharing, &bp.AllowTankerReceiving, &bp.EssentialReserveL, &bp.SafetyMarginL, &bp.Status, &bp.EnrolledAt) == nil {
+				s.bankParts[bp.BuildingID] = bp
+			}
+		}
+	}
+	if rows, err := s.DB.Query(`SELECT id, building_id, ward_id, eligible_surplus_litres::float8, water_quality_status, evidence_ref, status, created_at FROM surplus_offers ORDER BY created_at ASC`); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var so bank.SurplusOffer
+			if rows.Scan(&so.ID, &so.BuildingID, &so.WardID, &so.EligibleSurplusLitres, &so.WaterQualityStatus, &so.EvidenceRef, &so.Status, &so.CreatedAt) == nil {
+				s.surplusOffers = append(s.surplusOffers, so)
+			}
+		}
+	}
+	if rows, err := s.DB.Query(`SELECT id, building_id, ward_id, requested_litres::float8, required_quality, priority, status, created_at FROM water_demand_requests ORDER BY created_at ASC`); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var dr bank.DemandRequest
+			if rows.Scan(&dr.ID, &dr.BuildingID, &dr.WardID, &dr.RequestedLitres, &dr.RequiredQuality, &dr.Priority, &dr.Status, &dr.CreatedAt) == nil {
+				s.demandReqs = append(s.demandReqs, dr)
+			}
+		}
+	}
 }
 
 func newUUID() string {

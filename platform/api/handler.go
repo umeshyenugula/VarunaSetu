@@ -96,6 +96,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("POST /api/v1/demo/seed", h.seedDemo100)
 	h.registerMetricsMLRoutes(mux)
+	h.registerV2Routes(mux)
 }
 
 func (h *Handler) principal(r *http.Request) (auth.Principal, error) {
@@ -1159,6 +1160,12 @@ func (h *Handler) reconcileBuilding(w http.ResponseWriter, r *http.Request) {
 	}, now)
 	acc.ID = newUUID()
 	h.Store.accounts = append(h.Store.accounts, acc)
+	if h.Store.DB != nil {
+		_, _ = h.Store.DB.ExecContext(r.Context(),
+			`INSERT INTO water_accounts (id, building_id, organisation_id, period_type, period_start, period_end, opening_storage_litres, municipal_inflow_litres, borewell_inflow_litres, tanker_inflow_litres, rainwater_inflow_litres, total_inflow_litres, consumption_litres, known_outflow_litres, measured_overflow_litres, confirmed_loss_litres, closing_storage_litres, unexplained_diff_litres, status, data_completeness, uncertainty_litres, is_simulated, computed_at)
+			 VALUES ($1,$2,NULLIF($3,'')::uuid,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) ON CONFLICT (id) DO NOTHING`,
+			acc.ID, acc.BuildingID, acc.OrganisationID, string(acc.PeriodType), acc.PeriodStart, acc.PeriodEnd, acc.OpeningStorageLitres, acc.MunicipalInflowLitres, acc.BorewellInflowLitres, acc.TankerInflowLitres, acc.RainwaterInflowLitres, acc.TotalInflowLitres, acc.ConsumptionLitres, acc.KnownOutflowLitres, acc.MeasuredOverflowLitres, acc.ConfirmedLossLitres, acc.ClosingStorageLitres, acc.UnexplainedDiffLitres, string(acc.Status), acc.DataCompleteness, acc.UncertaintyLitres, acc.IsSimulated, acc.ComputedAt)
+	}
 	writeJSON(w, http.StatusOK, acc)
 }
 

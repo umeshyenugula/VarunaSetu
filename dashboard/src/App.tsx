@@ -19,6 +19,7 @@ import RainwaterBank from './pages/RainwaterBank';
 import Readings from './pages/Readings';
 import Sensors from './pages/Sensors';
 import Sim3DDashboard from './pages/Sim3DDashboard';
+import VarunaV2Core from './pages/VarunaV2Core';
 import WaterIntelligence from './pages/WaterIntelligence';
 import { buildHash, useRoute } from './router';
 import { NAV, type NavRoute, type RouteId } from './routes';
@@ -112,6 +113,7 @@ function platformScreen(route: RouteId): ReactNode {
     case 'water-intel': return <WaterIntelligence />;
     case 'ml-intel': return <MLIntelligence />;
     case 'geo-analytics': return <GeospatialAnalytics />;
+    case 'v2-proof': return <VarunaV2Core />;
     case 'bank': return <RainwaterBank />;
     case 'allocation': return <AllocationExplorer />;
     case 'credits': return <CreditExplorer />;
